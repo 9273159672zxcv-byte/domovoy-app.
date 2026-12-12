@@ -11,15 +11,45 @@ workflows:
           brew install autoconf automake libtool pkg-config
           python3 -m pip install --upgrade pip setuptools wheel
           python3 -m pip install "cython==0.29.37" buildozer
-      - name: Build with Buildozer
+      - name: Prepare SDK and Build
         script: |
           export JAVA_HOME=$(/usr/libexec/java_home -v 17)
           export PATH=$JAVA_HOME/bin:$PATH
-          
-          # Удаляем старый кэш, чтобы начать с чистого листа
+
+          # Очистка кэша (пока оставляем для отладки)
           rm -rf "$HOME/.buildozer" "$CM_BUILD_DIR/.buildozer"
-          
-          # Запускаем сборку. Buildozer сам скачает и установит SDK
+
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR"
+          cd "$SDK_DIR"
+
+          curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
+          unzip -q commandlinetools.zip
+
+          if [ -x cmdline-tools/bin/sdkmanager ]; then
+            CMDLINE="$SDK_DIR/cmdline-tools/bin/sdkmanager"
+          elif [ -x cmdline-tools/latest/bin/sdkmanager ]; then
+            CMDLINE="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          elif [ -x latest/bin/sdkmanager ]; then
+            mkdir -p cmdline-tools
+            mv latest cmdline-tools/latest
+            CMDLINE="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          else
+            echo "ERROR: sdkmanager not found after unzip"
+            ls -la
+            exit 1
+          fi
+
+          mkdir -p tools/bin
+          ln -sfn "$CMDLINE" tools/bin/sdkmanager
+
+          # Используем yes | для надежного принятия всех лицензий
+          yes | "$CMDLINE" --sdk_root="$SDK_DIR" \
+            "build-tools;35.0.0" "build-tools;34.0.0" "platforms;android-34" || true
+
+          [ -d "$SDK_DIR/platforms/android-34" ] || { echo "ERROR: API 34 not installed"; exit 1; }
+
+          cd "$CM_BUILD_DIR"
           buildozer -v android debug
     artifacts:
       - bin/*.apk
