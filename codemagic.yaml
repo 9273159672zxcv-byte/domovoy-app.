@@ -23,27 +23,20 @@ workflows:
           mkdir -p "$SDK_DIR"
           cd "$SDK_DIR"
           
-          # 3. Скачиваем и распаковываем cmdline-tools
+          # 3. Скачиваем и распаковываем cmdline-tools ПРЯМО В ПАПКУ tools
           curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
           unzip -q commandlinetools.zip
           
-          # 4. Создаем правильную структуру для sdkmanager: cmdline-tools/latest
-          mkdir -p cmdline-tools/latest
-          mv cmdline-tools/* cmdline-tools/latest/ 2>/dev/null || true
+          # 4. Переименовываем папку cmdline-tools в tools (как ждет Buildozer)
+          mv cmdline-tools tools
           
-          # 5. КЛЮЧЕВОЙ МОМЕНТ: Копируем ВСЮ папку cmdline-tools в tools
-          # Теперь tools/bin/sdkmanager будет видеть tools/lib/
-          cp -R cmdline-tools/latest tools/
+          # 5. Теперь у нас есть tools/bin/sdkmanager и tools/lib/ рядом
+          # Это именно то, что нужно Buildozer
           
-          # 6. Теперь у нас есть tools/latest/bin/sdkmanager, но Buildozer ищет tools/bin/sdkmanager
-          mkdir -p tools/bin
-          cp tools/latest/bin/sdkmanager tools/bin/sdkmanager
-          chmod +x tools/bin/sdkmanager
+          # 6. Устанавливаем build-tools через правильный sdkmanager
+          yes | tools/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" "platforms;android-33" || true
           
-          # 7. Устанавливаем build-tools через ПРАВИЛЬНЫЙ sdkmanager (из tools/latest/bin)
-          yes | tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" "platforms;android-33" || true
-          
-          # 8. Возвращаемся в папку проекта и запускаем сборку
+          # 7. Возвращаемся в папку проекта и запускаем сборку
           cd /Users/builder/clone
           buildozer -v android debug
     artifacts:
