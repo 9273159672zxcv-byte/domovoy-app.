@@ -27,31 +27,21 @@ workflows:
           curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
           unzip -q commandlinetools.zip
           
-          # 4. Ищем sdkmanager в возможных местах после распаковки
-          if [ -f "cmdline-tools/bin/sdkmanager" ]; then
-            SDKMGR="cmdline-tools/bin/sdkmanager"
-          elif [ -f "cmdline-tools/latest/bin/sdkmanager" ]; then
-            SDKMGR="cmdline-tools/latest/bin/sdkmanager"
-          elif [ -f "sdkmanager" ]; then
-            SDKMGR="sdkmanager"
-          else
-            echo "ERROR: sdkmanager not found after unzip"
-            ls -la
-            exit 1
-          fi
+          # 4. Создаем правильную структуру для sdkmanager: cmdline-tools/latest
+          mkdir -p cmdline-tools/latest
+          mv cmdline-tools/* cmdline-tools/latest/ 2>/dev/null || true
           
-          # 5. Создаем правильную структуру: cmdline-tools/latest/bin
-          mkdir -p cmdline-tools/latest/bin
-          cp "$SDKMGR" cmdline-tools/latest/bin/sdkmanager
-          chmod +x cmdline-tools/latest/bin/sdkmanager
+          # 5. КЛЮЧЕВОЙ МОМЕНТ: Копируем ВСЮ папку cmdline-tools в tools
+          # Теперь tools/bin/sdkmanager будет видеть tools/lib/
+          cp -R cmdline-tools/latest tools/
           
-          # 6. Создаем старую папку tools/bin и копируем туда sdkmanager (это ищет Buildozer)
+          # 6. Теперь у нас есть tools/latest/bin/sdkmanager, но Buildozer ищет tools/bin/sdkmanager
           mkdir -p tools/bin
-          cp "$SDKMGR" tools/bin/sdkmanager
+          cp tools/latest/bin/sdkmanager tools/bin/sdkmanager
           chmod +x tools/bin/sdkmanager
           
-          # 7. Устанавливаем build-tools 35.0.0 через ПРАВИЛЬНЫЙ sdkmanager
-          yes | cmdline-tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" "platforms;android-33" || true
+          # 7. Устанавливаем build-tools через ПРАВИЛЬНЫЙ sdkmanager (из tools/latest/bin)
+          yes | tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" "platforms;android-33" || true
           
           # 8. Возвращаемся в папку проекта и запускаем сборку
           cd /Users/builder/clone
