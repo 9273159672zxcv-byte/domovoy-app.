@@ -10,20 +10,18 @@ workflows:
         script: |
           python3 -m pip install --upgrade pip
           python3 -m pip install buildozer cython python-for-android
-      - name: Install NDK
+      - name: Pre-install Build-Tools
         script: |
-          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME}}"
-          NDK_VERSION="25.1.8937393"
-          if [ ! -d "$SDK/ndk/$NDK_VERSION" ]; then
-            echo "Installing NDK $NDK_VERSION..."
-            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" --sdk_root="$SDK"
-          fi
+          # Устанавливаем стабильную версию build-tools вручную
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR"
+          yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" "build-tools;35.0.0" || true
       - name: Build with Buildozer
         script: |
           export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
           export PATH=$JAVA_HOME/bin:$PATH
-          export ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/25.1.8937393
-          buildozer android clean
+          # Разрешаем Buildozer использовать уже установленные инструменты
+          export ANDROID_BUILD_TOOLS_VERSION=35.0.0
           rm -rf .buildozer
           buildozer -v android debug
     artifacts:
