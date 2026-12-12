@@ -1,58 +1,17 @@
-workflows:
-  android-build:
-    name: Android Build
-    instance_type: mac_mini_m2
-    max_build_duration: 120
-    environment:
-      java: 17
-    scripts:
-      - name: Install dependencies
-        script: |
-          python3 -m pip install --upgrade pip
-          python3 -m pip install buildozer cython python-for-android
-      - name: Prepare SDK and Build
-        script: |
-          export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
-          export PATH=$JAVA_HOME/bin:$PATH
-          
-          # 1. Полностью удаляем старый кэш
-          rm -rf "$HOME/.buildozer"
-          
-          # 2. Создаем папку SDK
-          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_DIR"
-          cd "$SDK_DIR"
-          
-          # 3. Скачиваем и распаковываем cmdline-tools
-          curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
-          unzip -q commandlinetools.zip
-          
-          # 4. Находим sdkmanager (он может быть в cmdline-tools/bin или в корне)
-          if [ -f "cmdline-tools/bin/sdkmanager" ]; then
-            SDKMGR="cmdline-tools/bin/sdkmanager"
-          elif [ -f "sdkmanager" ]; then
-            SDKMGR="sdkmanager"
-          else
-            echo "ERROR: sdkmanager not found after unzip"
-            ls -la
-            exit 1
-          fi
-          
-          # 5. Создаем правильную структуру: cmdline-tools/latest/bin
-          mkdir -p cmdline-tools/latest/bin
-          cp "$SDKMGR" cmdline-tools/latest/bin/sdkmanager
-          chmod +x cmdline-tools/latest/bin/sdkmanager
-          
-          # 6. Создаем старую папку tools/bin и копируем туда sdkmanager
-          mkdir -p tools/bin
-          cp "$SDKMGR" tools/bin/sdkmanager
-          chmod +x tools/bin/sdkmanager
-          
-          # 7. Устанавливаем build-tools через ПРАВИЛЬНЫЙ sdkmanager
-          yes | cmdline-tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" "platforms;android-33" || true
-          
-          # 8. Возвращаемся в папку проекта и запускаем сборку
-          cd /Users/builder/clone
-          buildozer -v android debug
-    artifacts:
-      - bin/*.apk
+[app]
+title = Domovoy
+package.name = domovoy
+package.domain = org.test
+source.dir = .
+source.include_exts = py,png,jpg,kv,atlas,json,txt
+version = 0.1
+requirements = python3,kivy,requests,gtts,plyer,pyjnius
+orientation = portrait
+android.permissions = RECORD_AUDIO, INTERNET, WAKE_LOCK
+android.api = 33
+android.minapi = 21
+
+# --- КЛЮЧЕВЫЕ НАСТРОЙКИ ДЛЯ CI ---
+android.accept_sdk_license = True
+android.skip_update = True
+android.build_tools_version = 35.0.0
