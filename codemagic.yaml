@@ -10,6 +10,12 @@ workflows:
         script: |
           python3 -m pip install --upgrade pip
           python3 -m pip install buildozer cython python-for-android
+      - name: Pre-install Android SDK Build-Tools
+        script: |
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR"
+          # Устанавливаем стабильную версию build-tools вручную
+          yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" "build-tools;35.0.0" || true
       - name: Build with Buildozer
         script: |
           export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
