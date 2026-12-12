@@ -12,6 +12,8 @@ workflows:
           python3 -m pip install buildozer cython python-for-android
       - name: Build with Buildozer
         script: |
+          export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
+          export PATH=$JAVA_HOME/bin:$PATH
           buildozer android clean
           buildozer -v android debug
     artifacts:
