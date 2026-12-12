@@ -9,7 +9,7 @@ workflows:
       - name: Install dependencies
         script: |
           python3 -m pip install --upgrade pip
-          python3 -m pip install buildozer cython
+          python3 -m pip install buildozer cython python-for-android
       - name: Build with Buildozer
         script: |
           buildozer android clean
