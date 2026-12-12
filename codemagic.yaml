@@ -10,16 +10,34 @@ workflows:
         script: |
           python3 -m pip install --upgrade pip
           python3 -m pip install buildozer cython python-for-android
-      - name: Clean and Build with Buildozer
+      - name: Prepare Android SDK manually
+        script: |
+          # 1. Удаляем старый кэш, чтобы начать с чистого листа
+          rm -rf "$HOME/.buildozer"
+          
+          # 2. Создаем папку SDK
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR"
+          cd "$SDK_DIR"
+          
+          # 3. Скачиваем cmdline-tools
+          curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
+          unzip -q commandlinetools.zip
+          
+          # 4. Создаем правильную структуру папок
+          mkdir -p cmdline-tools
+          mv cmdline-tools latest_tmp 2>/dev/null || true
+          mv latest_tmp cmdline-tools/latest 2>/dev/null || true
+          
+          # 5. Устанавливаем build-tools 35.0.0 и принимаем лицензии
+          yes | cmdline-tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" "platforms;android-33" || true
+      - name: Build with Buildozer
         script: |
           export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
           export PATH=$JAVA_HOME/bin:$PATH
-          
-          # ПРИНУДИТЕЛЬНАЯ ОЧИСТКА (Способ 3)
-          rm -rf ~/.buildozer/android/platform/android-sdk
-          rm -rf .buildozer
-          
-          # Запускаем сборку. Buildozer увидит skip_update=True и build_tools_version=35.0.0
+          # Указываем Buildozer'у использовать подготовленный SDK
+          export ANDROID_SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          export ANDROID_HOME="$ANDROID_SDK_ROOT"
           buildozer -v android debug
     artifacts:
       - bin/*.apk
