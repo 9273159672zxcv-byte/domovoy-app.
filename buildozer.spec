@@ -10,5 +10,4 @@ orientation = portrait
 android.permissions = RECORD_AUDIO, INTERNET, WAKE_LOCK
 android.api = 33
 android.minapi = 21
-android.build_tools_version = 35.0.0
 android.accept_sdk_license = True
