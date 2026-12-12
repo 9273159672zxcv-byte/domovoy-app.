@@ -11,15 +11,32 @@ workflows:
           brew install autoconf automake libtool pkg-config
           python3 -m pip install --upgrade pip setuptools wheel
           python3 -m pip install "cython==0.29.37" buildozer
-      - name: Build with Buildozer
+      - name: Prepare SDK and Build
         script: |
           export JAVA_HOME=$(/usr/libexec/java_home -v 17)
           export PATH=$JAVA_HOME/bin:$PATH
           
-          # Удаляем старый кэш и папку SDK, которую мог создать Codemagic
+          # 1. Удаляем старый кэш
           rm -rf "$HOME/.buildozer" "$CM_BUILD_DIR/.buildozer"
           
-          # Запускаем сборку. Buildozer сам скачает и установит SDK
+          # 2. Создаем папку SDK и скачиваем cmdline-tools
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR"
+          cd "$SDK_DIR"
+          
+          curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
+          unzip -q commandlinetools.zip
+          
+          # 3. Правильная структура: cmdline-tools/latest
+          mkdir -p cmdline-tools
+          mv cmdline-tools latest_tmp 2>/dev/null || true
+          mv latest_tmp cmdline-tools/latest 2>/dev/null || true
+          
+          # 4. Устанавливаем build-tools 35.0.0 и принимаем лицензии
+          yes | cmdline-tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" "platforms;android-33" || true
+          
+          # 5. Возвращаемся в папку проекта и запускаем сборку
+          cd "$CM_BUILD_DIR"
           buildozer -v android debug
     artifacts:
       - bin/*.apk
