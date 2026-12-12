@@ -4,8 +4,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 120
     environment:
-      vars:
-        JAVA_HOME: "/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home"
+      java: 17
     scripts:
       - name: Install dependencies
         script: |
@@ -14,7 +13,6 @@ workflows:
           pip3 install --upgrade buildozer cython
       - name: Build with Buildozer
         script: |
-          export PATH=$JAVA_HOME/bin:$PATH
           buildozer -v android debug
     artifacts:
       - bin/*.apk
