@@ -12,32 +12,31 @@ workflows:
           python3 -m pip install buildozer cython python-for-android
       - name: Fix Android SDK structure
         script: |
-          # Создаем папку, которую Buildozer считает "своей"
+          # 1. Создаем папку, которую Buildozer считает "своей"
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_DIR"
-          
-          # Скачиваем cmdline-tools
           cd "$SDK_DIR"
+          
+          # 2. Скачиваем cmdline-tools
           curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
           unzip -q commandlinetools.zip
           
-          # Создаем правильную структуру: cmdline-tools/latest
+          # 3. Создаем правильную структуру: cmdline-tools/latest
           mkdir -p cmdline-tools
           mv cmdline-tools latest_tmp 2>/dev/null || true
           mv latest_tmp cmdline-tools/latest 2>/dev/null || true
           
-          # ВАЖНО: Создаем старую папку tools/bin и копируем туда sdkmanager
+          # 4. ВАЖНО: Создаем старую папку tools/bin и копируем туда sdkmanager
           mkdir -p tools/bin
           cp cmdline-tools/latest/bin/sdkmanager tools/bin/sdkmanager
           chmod +x tools/bin/sdkmanager
           
-          # Устанавливаем build-tools через ПРАВИЛЬНЫЙ sdkmanager
-          yes | cmdline-tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" || true
+          # 5. Устанавливаем build-tools через ПРАВИЛЬНЫЙ sdkmanager
+          yes | cmdline-tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" "platforms;android-33" || true
       - name: Build with Buildozer
         script: |
           export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
           export PATH=$JAVA_HOME/bin:$PATH
-          # Жестко задаем версию, чтобы Buildozer не искал 38.0.0rc1
           export ANDROID_BUILD_TOOLS_VERSION="35.0.0"
           rm -rf .buildozer
           buildozer -v android debug
