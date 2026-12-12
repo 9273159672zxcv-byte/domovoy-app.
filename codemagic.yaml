@@ -15,7 +15,7 @@ workflows:
           export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
           export PATH=$JAVA_HOME/bin:$PATH
           
-          # 1. Полностью удаляем старый кэш (это важно)
+          # 1. Полностью удаляем старый кэш
           rm -rf "$HOME/.buildozer"
           
           # 2. Создаем папку SDK
@@ -27,21 +27,34 @@ workflows:
           curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
           unzip -q commandlinetools.zip
           
-          # 4. Создаем правильную структуру папок
-          mkdir -p cmdline-tools
-          mv cmdline-tools latest_tmp 2>/dev/null || true
-          mv latest_tmp cmdline-tools/latest 2>/dev/null || true
+          # 4. Ищем sdkmanager в возможных местах после распаковки
+          if [ -f "cmdline-tools/bin/sdkmanager" ]; then
+            SDKMGR="cmdline-tools/bin/sdkmanager"
+          elif [ -f "cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMGR="cmdline-tools/latest/bin/sdkmanager"
+          elif [ -f "sdkmanager" ]; then
+            SDKMGR="sdkmanager"
+          else
+            echo "ERROR: sdkmanager not found after unzip"
+            ls -la
+            exit 1
+          fi
           
-          # 5. ВАЖНО: Создаем папку tools/bin и копируем туда sdkmanager
-          # Это именно то, что ищет Buildozer
+          # 5. Создаем правильную структуру: cmdline-tools/latest/bin
+          mkdir -p cmdline-tools/latest/bin
+          cp "$SDKMGR" cmdline-tools/latest/bin/sdkmanager
+          chmod +x cmdline-tools/latest/bin/sdkmanager
+          
+          # 6. Создаем старую папку tools/bin и копируем туда sdkmanager (это ищет Buildozer)
           mkdir -p tools/bin
-          cp cmdline-tools/latest/bin/sdkmanager tools/bin/sdkmanager
+          cp "$SDKMGR" tools/bin/sdkmanager
           chmod +x tools/bin/sdkmanager
           
-          # 6. Устанавливаем build-tools через ПРАВИЛЬНЫЙ sdkmanager
+          # 7. Устанавливаем build-tools 35.0.0 через ПРАВИЛЬНЫЙ sdkmanager
           yes | cmdline-tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" "platforms;android-33" || true
           
-          # 7. Запускаем сборку. Buildozer увидит tools/bin и build-tools
+          # 8. Возвращаемся в папку проекта и запускаем сборку
+          cd /Users/builder/clone
           buildozer -v android debug
     artifacts:
       - bin/*.apk
