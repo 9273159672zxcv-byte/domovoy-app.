@@ -15,10 +15,10 @@ workflows:
           export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
           export PATH=$JAVA_HOME/bin:$PATH
           
-          # 1. Полностью удаляем старый кэш, чтобы начать с чистого листа
+          # 1. Полностью удаляем старый кэш
           rm -rf "$HOME/.buildozer"
           
-          # 2. Создаем папку SDK, которую ожидает Buildozer
+          # 2. Создаем папку SDK
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_DIR"
           cd "$SDK_DIR"
@@ -27,28 +27,23 @@ workflows:
           curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
           unzip -q commandlinetools.zip
           
-          # 4. Ищем sdkmanager (он может быть в разных местах после распаковки)
-          if [ -f "cmdline-tools/bin/sdkmanager" ]; then
-            SDKMGR="cmdline-tools/bin/sdkmanager"
-          elif [ -f "sdkmanager" ]; then
-            SDKMGR="sdkmanager"
-          else
-            echo "ERROR: sdkmanager not found after unzip"
-            ls -la
-            exit 1
-          fi
+          # 4. Создаем правильную структуру: cmdline-tools/latest
+          # Перемещаем ВСЁ содержимое в latest, а не только sdkmanager
+          mkdir -p cmdline-tools/latest
+          mv cmdline-tools/* cmdline-tools/latest/ 2>/dev/null || true
           
-          # 5. Создаем правильную структуру: cmdline-tools/latest/bin
-          mkdir -p cmdline-tools/latest/bin
-          cp "$SDKMGR" cmdline-tools/latest/bin/sdkmanager
-          chmod +x cmdline-tools/latest/bin/sdkmanager
+          # 5. Создаем старую папку tools/bin и копируем туда ВСЮ папку cmdline-tools
+          # Buildozer ищет именно tools/bin/sdkmanager
+          mkdir -p tools
+          cp -R cmdline-tools/latest tools/
           
-          # 6. Создаем старую папку tools/bin и копируем туда sdkmanager (это ищет Buildozer)
+          # 6. Теперь у нас есть tools/latest/bin/sdkmanager, но Buildozer ищет tools/bin/sdkmanager
+          # Создаем символическую ссылку или копируем
           mkdir -p tools/bin
-          cp "$SDKMGR" tools/bin/sdkmanager
+          cp cmdline-tools/latest/bin/sdkmanager tools/bin/sdkmanager
           chmod +x tools/bin/sdkmanager
           
-          # 7. Устанавливаем build-tools 35.0.0 через ПРАВИЛЬНЫЙ sdkmanager
+          # 7. Устанавливаем build-tools через правильный sdkmanager
           yes | cmdline-tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" "platforms;android-33" || true
           
           # 8. Возвращаемся в папку проекта и запускаем сборку
