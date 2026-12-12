@@ -4,19 +4,44 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 120
     environment:
-      java: 11
+      java: 17
     scripts:
       - name: Install dependencies
         script: |
           python3 -m pip install --upgrade pip
           python3 -m pip install buildozer cython python-for-android
-      - name: Clean and Build with Buildozer
+      - name: Prepare SDK and Build
         script: |
-          # Полностью удаляем старый кэш SDK (пункт 1)
-          rm -rf "$HOME/.buildozer/android/platform/android-sdk"
+          export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
+          export PATH=$JAVA_HOME/bin:$PATH
+          
+          # 1. Полностью удаляем старый кэш (это важно)
           rm -rf "$HOME/.buildozer"
           
-          # Запускаем сборку. Buildozer сам скачает и настроит SDK
+          # 2. Создаем папку SDK
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR"
+          cd "$SDK_DIR"
+          
+          # 3. Скачиваем и распаковываем cmdline-tools
+          curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
+          unzip -q commandlinetools.zip
+          
+          # 4. Создаем правильную структуру папок
+          mkdir -p cmdline-tools
+          mv cmdline-tools latest_tmp 2>/dev/null || true
+          mv latest_tmp cmdline-tools/latest 2>/dev/null || true
+          
+          # 5. ВАЖНО: Создаем папку tools/bin и копируем туда sdkmanager
+          # Это именно то, что ищет Buildozer
+          mkdir -p tools/bin
+          cp cmdline-tools/latest/bin/sdkmanager tools/bin/sdkmanager
+          chmod +x tools/bin/sdkmanager
+          
+          # 6. Устанавливаем build-tools через ПРАВИЛЬНЫЙ sdkmanager
+          yes | cmdline-tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" "platforms;android-33" || true
+          
+          # 7. Запускаем сборку. Buildozer увидит tools/bin и build-tools
           buildozer -v android debug
     artifacts:
       - bin/*.apk
