@@ -15,7 +15,7 @@ workflows:
           export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
           export PATH=$JAVA_HOME/bin:$PATH
           
-          # 1. Полностью удаляем старый кэш (это важно)
+          # 1. Полностью удаляем старый кэш
           rm -rf "$HOME/.buildozer"
           
           # 2. Создаем папку SDK
@@ -32,8 +32,7 @@ workflows:
           mv cmdline-tools latest_tmp 2>/dev/null || true
           mv latest_tmp cmdline-tools/latest 2>/dev/null || true
           
-          # 5. ВАЖНО: Создаем папку tools/bin и копируем туда sdkmanager
-          # Это именно то, что ищет Buildozer
+          # 5. Создаем папку tools/bin и копируем туда sdkmanager
           mkdir -p tools/bin
           cp cmdline-tools/latest/bin/sdkmanager tools/bin/sdkmanager
           chmod +x tools/bin/sdkmanager
@@ -41,7 +40,10 @@ workflows:
           # 6. Устанавливаем build-tools через ПРАВИЛЬНЫЙ sdkmanager
           yes | cmdline-tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" "platforms;android-33" || true
           
-          # 7. Запускаем сборку. Buildozer увидит tools/bin и build-tools
+          # 7. ВАЖНО: Возвращаемся в папку проекта, где лежит buildozer.spec
+          cd /Users/builder/clone
+          
+          # 8. Запускаем сборку. Buildozer найдет buildozer.spec в текущей папке
           buildozer -v android debug
     artifacts:
       - bin/*.apk
