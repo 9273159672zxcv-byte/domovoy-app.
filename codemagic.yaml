@@ -10,20 +10,28 @@ workflows:
         script: |
           python3 -m pip install --upgrade pip
           python3 -m pip install buildozer cython python-for-android
-      - name: Install Build Tools Manually
+      - name: Pre-install Build Tools for Buildozer
         script: |
-          # Используем системный SDK, который уже есть на машине
-          export ANDROID_SDK_ROOT=/usr/local/share/android-sdk
-          export ANDROID_HOME=$ANDROID_SDK_ROOT
-          # Устанавливаем стабильную версию build-tools вручную
-          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "build-tools;35.0.0" || true
+          # Создаем папку, которую ждет Buildozer
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR"
+          
+          # Скачиваем cmdline-tools если их нет
+          if [ ! -d "$SDK_DIR/cmdline-tools" ]; then
+            mkdir -p "$SDK_DIR/cmdline-tools"
+            cd "$SDK_DIR/cmdline-tools"
+            curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
+            unzip -q commandlinetools.zip
+            mv cmdline-tools latest
+            cd -
+          fi
+          
+          # Устанавливаем build-tools 35.0.0 прямо в папку Buildozer
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" "build-tools;35.0.0" || true
       - name: Build with Buildozer
         script: |
           export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
           export PATH=$JAVA_HOME/bin:$PATH
-          # Указываем Buildozer'у использовать системный SDK
-          export ANDROID_SDK_ROOT=/usr/local/share/android-sdk
-          export ANDROID_HOME=$ANDROID_SDK_ROOT
           rm -rf .buildozer
           buildozer -v android debug
     artifacts:
