@@ -10,24 +10,29 @@ workflows:
         script: |
           python3 -m pip install --upgrade pip
           python3 -m pip install buildozer cython python-for-android
-      - name: Pre-install Build Tools for Buildozer
+      - name: Fix Android SDK structure for Buildozer
         script: |
-          # Создаем папку, которую ждет Buildozer
+          # 1. Создаем папку, которую Buildozer считает "своей"
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_DIR"
           
-          # Скачиваем cmdline-tools если их нет
-          if [ ! -d "$SDK_DIR/cmdline-tools" ]; then
-            mkdir -p "$SDK_DIR/cmdline-tools"
-            cd "$SDK_DIR/cmdline-tools"
-            curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
-            unzip -q commandlinetools.zip
-            mv cmdline-tools latest
-            cd -
-          fi
+          # 2. Скачиваем и распаковываем cmdline-tools
+          cd "$SDK_DIR"
+          curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
+          unzip -q commandlinetools.zip
+          mv cmdline-tools latest_tmp
           
-          # Устанавливаем build-tools 35.0.0 прямо в папку Buildozer
-          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" "build-tools;35.0.0" || true
+          # 3. Создаем правильную структуру: cmdline-tools/latest
+          mkdir -p cmdline-tools
+          mv latest_tmp cmdline-tools/latest
+          
+          # 4. Создаем старую папку tools и копируем туда sdkmanager
+          mkdir -p tools/bin
+          cp cmdline-tools/latest/bin/sdkmanager tools/bin/sdkmanager
+          chmod +x tools/bin/sdkmanager
+          
+          # 5. Принимаем лицензии и устанавливаем build-tools
+          yes | cmdline-tools/latest/bin/sdkmanager --sdk_root="$SDK_DIR" "build-tools;35.0.0" || true
       - name: Build with Buildozer
         script: |
           export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
