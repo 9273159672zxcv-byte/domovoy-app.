@@ -13,7 +13,7 @@ workflows:
           pip3 install --upgrade buildozer cython
       - name: Build with Buildozer
         script: |
-          export PATH=$JAVA_HOME/bin:$PATH
+          buildozer android clean
           buildozer -v android debug
     artifacts:
       - bin/*.apk
