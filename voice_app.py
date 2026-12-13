@@ -2,20 +2,26 @@ import os
 import time
 from gtts import gTTS
 from plyer import tts
-from jnius import autoclass
+from jnius import autoclass, PythonJavaClass, java_method
 import requests
-import speech_recognition as sr
 
+# --- Настройки Android ---
 PythonActivity = autoclass('org.kivy.android.PythonActivity')
 Context = autoclass('android.content.Context')
 AudioManager = autoclass('android.media.AudioManager')
 
+# --- Нативная запись ---
+MediaRecorder = autoclass('android.media.MediaRecorder')
+AudioSource = autoclass('android.media.MediaRecorder$AudioSource')
+OutputFormat = autoclass('android.media.MediaRecorder$OutputFormat')
+AudioEncoder = autoclass('android.media.MediaRecorder$AudioEncoder')
+
+# --- API ---
 API_KEY = "pza_wVLge78Cu4eFAvFN5zai0Krh0xIP1G4W"
 API_URL = "https://api.polza.ai/api/v1/chat/completions"
 
 logger_callback = None
 status_callback = None
-r = sr.Recognizer()
 
 def set_logger(callback):
     global logger_callback
@@ -36,42 +42,29 @@ def say(text):
     except Exception as e:
         log(f"Ошибка TTS: {e}")
 
-def listen_once(status_cb):
-    global status_callback
-    status_callback = status_cb
-    
+def record_audio(duration=5):
     try:
         log("Начинаю запись...")
         set_status("Слушаю...")
+        context = PythonActivity.mActivity
+        cache_dir = context.getCacheDir().getAbsolutePath()
+        audio_file = os.path.join(cache_dir, "record.3gp")
         
-        with sr.Microphone() as source:
-            r.adjust_for_ambient_noise(source, duration=0.5)
-            audio = r.listen(source, timeout=5, phrase_time_limit=5)
-        
-        log("Запись завершена. Распознаю...")
-        text = r.recognize_google(audio, language="ru-RU").lower()
-        log(f"Распознано: {text}")
-        
-        # Обработка команд
-        if "громче" in text or "прибавь" in text:
-            answer = "Сделал громче."
-        elif "тише" in text or "убавь" in text:
-            answer = "Сделал тише."
-        else:
-            answer = ask_llm(text)
-        
-        say(answer)
-        set_status(f"Ответ: {answer}")
-        
-    except sr.WaitTimeoutError:
-        log("Таймаут записи.")
-        set_status("Не услышал.")
-    except sr.UnknownValueError:
-        log("Не удалось распознать.")
-        set_status("Не понял.")
+        recorder = MediaRecorder()
+        recorder.setAudioSource(AudioSource.MIC)
+        recorder.setOutputFormat(OutputFormat.THREE_GPP)
+        recorder.setAudioEncoder(AudioEncoder.AMR_NB)
+        recorder.setOutputFile(audio_file)
+        recorder.prepare()
+        recorder.start()
+        time.sleep(duration)
+        recorder.stop()
+        recorder.release()
+        log("Запись завершена.")
+        return audio_file
     except Exception as e:
-        log(f"Ошибка: {e}")
-        set_status("Ошибка.")
+        log(f"Ошибка записи: {e}")
+        return None
 
 def ask_llm(user_message):
     log(f"Отправка в LLM: {user_message[:50]}...")
@@ -88,3 +81,30 @@ def ask_llm(user_message):
     except Exception as e:
         log(f"Ошибка сети: {e}")
         return "Проблема с интернетом."
+
+def listen_once(status_cb):
+    global status_callback
+    status_callback = status_cb
+    
+    # 1. Запись
+    audio_file = record_audio(5)
+    if not audio_file:
+        set_status("Ошибка записи")
+        return
+    
+    # 2. Заглушка распознавания (пока)
+    # В реальности здесь будет SpeechRecognizer
+    text = "Привет, как дела?"
+    log(f"[ЗАГЛУШКА] Распознано: {text}")
+    
+    # 3. Обработка команды
+    if "громче" in text.lower():
+        answer = "Сделал громче."
+    elif "тише" in text.lower():
+        answer = "Сделал тише."
+    else:
+        answer = ask_llm(text)
+    
+    # 4. Ответ
+    say(answer)
+    set_status(f"Ответ: {answer}")
