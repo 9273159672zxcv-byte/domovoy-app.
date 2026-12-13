@@ -4,13 +4,12 @@ from kivy.uix.label import Label
 from kivy.uix.button import Button
 from kivy.clock import Clock
 import threading
-
 import voice_app
 
 class DomovoyApp(App):
     def build(self):
         self.layout = BoxLayout(orientation='vertical', padding=20, spacing=20)
-        self.status_label = Label(text="Домовой готов", font_size='18sp', halign='center')
+        self.status_label = Label(text="Домовой готов к работе", font_size='18sp', halign='center')
         self.layout.add_widget(self.status_label)
         
         self.btn = Button(text="Слушать", size_hint=(1, 0.3), font_size='20sp')
