@@ -1,12 +1,12 @@
 import os
 import time
-import json
 from gtts import gTTS
 from plyer import tts
 from jnius import autoclass, PythonJavaClass, java_method
 import requests
 import re
 from datetime import datetime
+from kivy.clock import Clock  # <-- ДОБАВЛЕНО
 
 # --- Настройки Android ---
 PythonActivity = autoclass('org.kivy.android.PythonActivity')
@@ -50,17 +50,6 @@ RADIO_STATIONS = {
     "q104.3": "https://stream.revma.ihrhls.com/zc1465",
     "wqxr": "http://stream.wqxr.org/wqxr.aac",
 }
-
-# --- Будильники (заготовка) ---
-ALARMS_FILE = 'alarms.json'
-alarms = []
-if os.path.exists(ALARMS_FILE):
-    try:
-        with open(ALARMS_FILE, 'r', encoding='utf-8') as f: alarms = json.load(f)
-    except: pass
-
-def save_alarms():
-    with open(ALARMS_FILE, 'w', encoding='utf-8') as f: json.dump(alarms, f, ensure_ascii=False)
 
 def set_logger(callback):
     global logger_callback
@@ -130,30 +119,6 @@ def stop_radio():
         return "Радио выключено."
     return "Радио не играет."
 
-def record_audio(duration=5):
-    try:
-        log("Начинаю запись...")
-        set_status("Слушаю...")
-        context = PythonActivity.mActivity
-        cache_dir = context.getCacheDir().getAbsolutePath()
-        audio_file = os.path.join(cache_dir, "record.3gp")
-        
-        recorder = MediaRecorder()
-        recorder.setAudioSource(AudioSource.MIC)
-        recorder.setOutputFormat(OutputFormat.THREE_GPP)
-        recorder.setAudioEncoder(AudioEncoder.AMR_NB)
-        recorder.setOutputFile(audio_file)
-        recorder.prepare()
-        recorder.start()
-        time.sleep(duration)
-        recorder.stop()
-        recorder.release()
-        log("Запись завершена.")
-        return audio_file
-    except Exception as e:
-        log(f"Ошибка записи: {e}")
-        return None
-
 def ask_llm(user_message):
     log(f"Отправка в LLM: {user_message[:50]}...")
     set_status("Думаю...")
@@ -206,18 +171,6 @@ def process_command(text):
     
     if "выключи радио" in text_lower or "стоп радио" in text_lower:
         return stop_radio()
-    
-    # --- Будильник (заготовка) ---
-    if "будильник" in text_lower or "разбуди" in text_lower:
-        time_match = re.search(r'(\d{1,2})[:.]?\s*(\d{2})', text_lower)
-        if time_match:
-            hours = int(time_match.group(1))
-            minutes = int(time_match.group(2))
-            time_str = f"{hours:02d}:{minutes:02d}"
-            alarms.append({'time': time_str, 'triggered_today': False})
-            save_alarms()
-            return f"Будильник на {time_str} установлен."
-        return "Не расслышал время."
     
     # --- Если команда не распознана, отправляем в LLM ---
     return ask_llm(text)
@@ -286,18 +239,30 @@ def listen_once(status_cb):
         log("Запускаю распознавание...")
         set_status("Слушаю...")
         
-        activity = PythonActivity.mActivity
-        recognizer = SpeechRecognizer.createSpeechRecognizer(activity)
+        # --- ВАЖНО: Запускаем SpeechRecognizer в ГЛАВНОМ потоке через Clock ---
+        def start_recognizer(dt):
+            try:
+                activity = PythonActivity.mActivity
+                recognizer = SpeechRecognizer.createSpeechRecognizer(activity)
+                
+                listener = SpeechListener(lambda text: _handle_result(text))
+                recognizer.setRecognitionListener(listener)
+                
+                intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale("ru", "RU"))
+                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Говорите...")
+                
+                recognizer.startListening(intent)
+                log("Слушаю... (ожидание речи)")
+            except Exception as e:
+                log(f"Ошибка запуска распознавания: {e}")
+                set_status("Ошибка распознавания")
         
-        listener = SpeechListener(lambda text: _handle_result(text))
-        recognizer.setRecognitionListener(listener)
+        # Перебрасываем запуск в главный поток
+        Clock.schedule_once(start_recognizer, 0)
         
-        intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale("ru", "RU"))
-        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Говорите...")
-        
-        recognizer.startListening(intent)
+        # Ждем результата (максимум 10 секунд)
         time.sleep(10)
         
     except Exception as e:
