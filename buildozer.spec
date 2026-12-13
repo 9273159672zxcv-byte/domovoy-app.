@@ -15,8 +15,6 @@ android.accept_sdk_license = True
 android.skip_update = False
 android.build_tools_version = 35.0.0
 android.ndk = 28c
-
-# ВАЖНО: ветка develop поддерживает сборку AAB
 p4a.branch = develop
 
 [buildozer]
