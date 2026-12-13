@@ -15,7 +15,6 @@ workflows:
         script: |
           export JAVA_HOME=$(/usr/libexec/java_home -v 17)
           export PATH=$JAVA_HOME/bin:$PATH
-          export ANDROID_BUILD_TOOLS_VERSION=35.0.0
 
           rm -rf "$HOME/.buildozer" "$CM_BUILD_DIR/.buildozer"
 
@@ -23,30 +22,23 @@ workflows:
           mkdir -p "$SDK_DIR"
           cd "$SDK_DIR"
 
-          curl -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
+          curl -fL -o commandlinetools.zip \
+            https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
           unzip -q commandlinetools.zip
+          [ -d cmdline-tools ] || { echo "ERROR: cmdline-tools not found"; ls -la; exit 1; }
 
-          if [ -x cmdline-tools/bin/sdkmanager ]; then
-            CMDLINE="$SDK_DIR/cmdline-tools/bin/sdkmanager"
-          elif [ -x cmdline-tools/latest/bin/sdkmanager ]; then
-            CMDLINE="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
-          elif [ -x latest/bin/sdkmanager ]; then
-            mkdir -p cmdline-tools
-            mv latest cmdline-tools/latest
-            CMDLINE="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
-          else
-            echo "ERROR: sdkmanager not found after unzip"
-            ls -la
-            exit 1
-          fi
+          mkdir -p tools
+          cp -R cmdline-tools/bin tools/
+          cp -R cmdline-tools/lib tools/
+          chmod +x tools/bin/*
 
-          mkdir -p tools/bin
-          ln -sfn "$CMDLINE" tools/bin/sdkmanager
+          SDKMANAGER="$SDK_DIR/tools/bin/sdkmanager --sdk_root=$SDK_DIR"
 
-          yes | "$CMDLINE" --sdk_root="$SDK_DIR" \
-            "build-tools;35.0.0" "build-tools;34.0.0" "platforms;android-34" || true
+          yes | $SDKMANAGER --licenses > /dev/null
+          $SDKMANAGER "build-tools;35.0.0" "platforms;android-34" "platform-tools"
 
-          [ -d "$SDK_DIR/platforms/android-34" ] || { echo "ERROR: API 34 not installed"; exit 1; }
+          [ -d "$SDK_DIR/build-tools/35.0.0" ] || { echo "ERROR: build-tools 35.0.0 missing"; exit 1; }
+          [ -d "$SDK_DIR/platforms/android-34" ] || { echo "ERROR: API 34 missing"; exit 1; }
 
           cd "$CM_BUILD_DIR"
           buildozer -v android debug
