@@ -13,9 +13,17 @@ workflows:
           pip3 install buildozer cython==0.29.33
       - name: Accept Android SDK licenses
         script: |
-          SDK_PATH="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_PATH"
-          yes | "$SDK_PATH/tools/bin/sdkmanager" --sdk_root="$SDK_PATH" --licenses
+          SDK_PATH="$ANDROID_SDK_ROOT"
+          echo "Using SDK at: $SDK_PATH"
+          if [ -f "$SDK_PATH/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_PATH/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_PATH" --licenses
+          elif [ -f "$SDK_PATH/tools/bin/sdkmanager" ]; then
+            yes | "$SDK_PATH/tools/bin/sdkmanager" --sdk_root="$SDK_PATH" --licenses
+          else
+            echo "sdkmanager not found, listing SDK contents:"
+            ls -la "$SDK_PATH"
+            exit 1
+          fi
       - name: Clean and Build
         script: |
           rm -rf .buildozer
