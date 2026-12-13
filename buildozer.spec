@@ -1,28 +1,19 @@
-[app]
-title = Domovoy
-package.name = domovoy
-package.domain = org.test
-source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,json,txt,mp3
-version = 0.1
-
-requirements = python3,kivy,requests,plyer,pyjnius
-
-orientation = portrait
-android.permissions = RECORD_AUDIO,INTERNET,WAKE_LOCK,FOREGROUND_SERVICE
-android.api = 34
-android.minapi = 21
-android.archs = arm64-v8a
-android.accept_sdk_license = True
-android.skip_update = False
-android.build_tools_version = 34.0.0
-android.ndk = 26b
-android.private_storage = True
-android.entrypoint = org.kivy.android.PythonActivity
-android.allow_backup = True
-
-p4a.branch = develop
-
-[buildozer]
-log_level = 2
-warn_on_root = 1
+workflows:
+  android-build:
+    name: Android Build
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      java: 17
+    scripts:
+      - name: Install dependencies
+        script: |
+          brew install python3
+          pip3 install --upgrade pip
+          pip3 install buildozer cython==0.29.33
+      - name: Clean and Build
+        script: |
+          rm -rf .buildozer
+          yes | buildozer android debug
+    artifacts:
+      - bin/*.apk
