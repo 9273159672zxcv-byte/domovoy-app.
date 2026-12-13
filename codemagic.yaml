@@ -1,5 +1,5 @@
 workflows:
-  android-workflow:
+  android-build:          # ← ID изменен
     name: Android Build
     instance_type: linux_x2
     max_build_duration: 120
