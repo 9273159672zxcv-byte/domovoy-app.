@@ -1,10 +1,12 @@
 workflows:
   android-workflow:
     name: Android Build
-    instance_type: mac_mini_m1
+    instance_type: linux_x2
     max_build_duration: 120
     environment:
-      android_sdk: 34
+      # Поле android_sdk удалено — оно не поддерживается Codemagic
+      vars:
+        # Переменные, если нужны
     scripts:
       - name: Install dependencies
         script: |
