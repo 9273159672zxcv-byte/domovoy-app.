@@ -16,7 +16,6 @@ android.skip_update = False
 android.build_tools_version = 35.0.0
 android.ndk = 28c
 
-# Фиксируем стабильную версию python-for-android
 p4a.branch = v2024.01.21
 
 [buildozer]
