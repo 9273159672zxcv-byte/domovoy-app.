@@ -1,42 +1,25 @@
 import os
 import time
-import json
-import re
 import threading
-from datetime import datetime, timedelta
-from gtts import gTTS
-from plyer import tts
-from jnius import autoclass, cast
 import requests
-import speech_recognition as sr
-import yt_dlp
+from plyer import tts
+from jnius import autoclass, PythonJavaClass, java_method
 
-# --- Android Classes ---
+# Android классы для нативного распознавания
 PythonActivity = autoclass('org.kivy.android.PythonActivity')
-Context = autoclass('android.content.Context')
-AudioManager = autoclass('android.media.AudioManager')
-MediaPlayer = autoclass('android.media.MediaPlayer')
-Uri = autoclass('android.net.Uri')
+SpeechRecognizer = autoclass('android.speech.SpeechRecognizer')
+RecognizerIntent = autoclass('android.speech.RecognizerIntent')
+Intent = autoclass('android.content.Intent')
 
-# --- Настройки ---
 API_KEY = "pza_wVLge78Cu4eFAvFN5zai0Krh0xIP1G4W"
 API_URL = "https://api.polza.ai/api/v1/chat/completions"
-ALARMS_FILE = 'alarms.json'
-NOTES_FILE = 'notes.json'
-
-r = sr.Recognizer()
-music_process = None
-current_volume = 50
-
-# Списки радиостанций
-RADIO_STATIONS = {
-    "юлдаш": {"city": "Уфа", "genre": "Фолк", "url": "http://radio.mediacdn.ru/uldash_new.mp3"},
-    "европа плюс": {"city": "Москва", "genre": "Поп", "url": "http://ep128.hostingradio.ru:8030/ep128"},
-    "ретро fm": {"city": "Москва", "genre": "Поп", "url": "https://retro.hostingradio.ru:8043/retro256.mp3"},
-    "наше радио": {"city": "Москва", "genre": "Рок", "url": "http://nashe1.hostingradio.ru/nashe-128.mp3"},
-}
 
 logger_callback = None
+status_callback = None
+_activity = None
+_recognizer = None
+_listener = None
+
 def set_logger(callback):
     global logger_callback
     logger_callback = callback
@@ -46,9 +29,7 @@ def log(msg):
     if logger_callback:
         logger_callback(msg)
 
-status_callback = None
 def set_status(text):
-    global status_callback
     if status_callback:
         status_callback(text)
 
@@ -58,98 +39,119 @@ def say(text):
     except Exception as e:
         log(f"Ошибка TTS: {e}")
 
-def stop_audio():
-    global music_process
-    try:
-        if music_process:
-            music_process.stop()
-            music_process.release()
-            music_process = None
-        log("Аудио остановлено.")
-    except Exception as e:
-        log(f"Ошибка остановки: {e}")
-
-def set_volume(level):
-    global current_volume
-    current_volume = max(0, min(100, level))
-    try:
-        audio_manager = PythonActivity.mActivity.getSystemService(Context.AUDIO_SERVICE)
-        max_vol = audio_manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        new_vol = int((current_volume / 100) * max_vol)
-        audio_manager.setStreamVolume(AudioManager.STREAM_MUSIC, new_vol, 0)
-        log(f"Громкость: {current_volume}%")
-    except Exception as e:
-        log(f"Ошибка громкости: {e}")
-
-def play_audio_url(url):
-    global music_process
-    try:
-        stop_audio()
-        music_process = MediaPlayer()
-        music_process.setDataSource(url)
-        music_process.prepare()
-        music_process.start()
-        log("Воспроизведение начато.")
-    except Exception as e:
-        log(f"Ошибка воспроизведения: {e}")
-
 def ask_llm(user_message):
+    log(f"Отправка в LLM: {user_message[:50]}...")
+    set_status("Думаю...")
     headers = {"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"}
     payload = {"model": "deepseek-chat", "messages": [{"role": "user", "content": user_message}]}
+    
     try:
         response = requests.post(API_URL, headers=headers, json=payload, timeout=20)
         if response.status_code == 200:
-            return response.json()["choices"][0]["message"]["content"]
+            answer = response.json()["choices"][0]["message"]["content"]
+            log(f"Получен ответ: {answer[:50]}...")
+            return answer
+        log(f"Ошибка API: статус {response.status_code}")
         return "Ошибка API."
     except Exception as e:
         log(f"Ошибка сети: {e}")
         return "Проблема с интернетом."
 
+# --- Класс для нативного слушания ---
+class RecognitionListener(PythonJavaClass):
+    __javainterfaces__ = ['android/speech/RecognitionListener']
+    __javacontext__ = 'app'
+
+    def __init__(self, on_result, on_error):
+        super().__init__()
+        self.on_result = on_result
+        self.on_error = on_error
+
+    @java_method('(Landroid/os/Bundle;)V')
+    def onReadyForSpeech(self, params):
+        log("Готов слушать...")
+
+    @java_method('()V')
+    def onBeginningOfSpeech(self):
+        log("Речь пошла...")
+
+    @java_method('(F)V')
+    def onRmsChanged(self, rmsdB):
+        pass
+
+    @java_method('([B)V')
+    def onBufferReceived(self, buffer):
+        pass
+
+    @java_method('()V')
+    def onEndOfSpeech(self):
+        log("Конец речи, распознаю...")
+
+    @java_method('(I)V')
+    def onError(self, error):
+        log(f"Ошибка распознавания: {error}")
+        self.on_error(error)
+
+    @java_method('(Landroid/os/Bundle;)V')
+    def onResults(self, results):
+        try:
+            matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+            if matches and matches.size() > 0:
+                self.on_result(matches.get(0))
+            else:
+                self.on_error(-1)
+        except Exception as e:
+            log(f"Ошибка извлечения результатов: {e}")
+            self.on_error(-1)
+
+    @java_method('(Landroid/os/Bundle;)V')
+    def onPartialResults(self, partialResults):
+        pass
+
+    @java_method('(Landroid/os/Bundle;)V')
+    def onEvent(self, eventType, params):
+        pass
+
 def listen_once(status_cb):
-    global status_callback
+    global status_callback, _activity, _recognizer, _listener
     status_callback = status_cb
-    
+
     try:
+        log("Инициализация распознавания...")
         set_status("Слушаю...")
-        with sr.Microphone() as source:
-            r.adjust_for_ambient_noise(source, duration=0.5)
-            audio = r.listen(source, timeout=5, phrase_time_limit=5)
-        
-        text = r.recognize_google(audio, language="ru-RU").lower()
-        log(f"Распознано: {text}")
-        set_status(f"Вы: {text}")
-        
-        if any(w in text for w in ["стоп", "останови", "хватит"]):
-            stop_audio()
-            say("Остановил.")
-            return
 
-        if "громче" in text:
-            set_volume(current_volume + 20)
-            say("Громче.")
-            return
-        if "тише" in text:
-            set_volume(current_volume - 20)
-            say("Тише.")
-            return
+        _activity = PythonActivity.mActivity
 
-        if "радио" in text:
-            for station_name, info in RADIO_STATIONS.items():
-                if station_name in text:
-                    say(f"Включаю {station_name}")
-                    play_audio_url(info['url'])
-                    return
-            say("Не знаю такую станцию.")
-            return
+        if _recognizer is None:
+            _recognizer = SpeechRecognizer.createSpeechRecognizer(_activity)
 
-        answer = ask_llm(text)
-        say(answer)
-        set_status(f"Ответ: {answer}")
+        def on_result(text):
+            log(f"Распознано: {text}")
+            set_status(f"Распознано: {text}")
+            answer = ask_llm(text)
+            say(answer)
+            set_status(f"Ответ: {answer}")
 
-    except sr.WaitTimeoutError:
-        set_status("Не услышал.")
-    except sr.UnknownValueError:
-        set_status("Не понял.")
+        def on_error(code):
+            if code == 6:  # SPEECH_TIMEOUT
+                set_status("Не услышал.")
+            elif code == 7:  # NO_MATCH
+                set_status("Не понял.")
+            else:
+                set_status(f"Ошибка распознавания ({code}).")
+
+        _listener = RecognitionListener(on_result, on_error)
+        _recognizer.setRecognitionListener(_listener)
+
+        intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, False)
+
+        _recognizer.startListening(intent)
+        log("Слушаю...")
+
     except Exception as e:
         log(f"Ошибка: {e}")
-        set_status("Ошибка.")
+        set_status(f"Ошибка: {e}")
