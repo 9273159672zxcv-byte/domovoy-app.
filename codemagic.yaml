@@ -11,6 +11,7 @@ workflows:
           pip3 install buildozer cython
       - name: Build with Buildozer
         script: |
+          rm -rf .buildozer
           buildozer android debug
     artifacts:
       - bin/*.apk
