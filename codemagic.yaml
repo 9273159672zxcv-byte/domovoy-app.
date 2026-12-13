@@ -11,22 +11,41 @@ workflows:
           brew install python3
           pip3 install --upgrade pip
           pip3 install buildozer cython==0.29.33
-      - name: Accept Android SDK licenses
+
+      - name: Install Android build-tools
         script: |
-          SDK_PATH="$ANDROID_SDK_ROOT"
-          echo "Using SDK at: $SDK_PATH"
-          if [ -f "$SDK_PATH/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "$SDK_PATH/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_PATH" --licenses
-          elif [ -f "$SDK_PATH/tools/bin/sdkmanager" ]; then
-            yes | "$SDK_PATH/tools/bin/sdkmanager" --sdk_root="$SDK_PATH" --licenses
-          else
-            echo "sdkmanager not found, listing SDK contents:"
-            ls -la "$SDK_PATH"
+          export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
+          SDK_ROOT="/usr/local/share/android-sdk"
+          SDK_MANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+
+          # Страховка: если файла нет по этому пути, ищем его
+          if [ ! -f "$SDK_MANAGER" ]; then
+            echo "Не найден $SDK_MANAGER, ищем sdkmanager..."
+            SDK_MANAGER=$(find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -1)
+          fi
+
+          if [ -z "$SDK_MANAGER" ] || [ ! -f "$SDK_MANAGER" ]; then
+            echo "sdkmanager не найден вообще. Проверьте SDK."
             exit 1
           fi
+
+          echo "Используем sdkmanager: $SDK_MANAGER"
+
+          # Проверяем, установлен ли уже build-tools
+          if "$SDK_MANAGER" --list_installed 2>/dev/null | grep -q "build-tools;34.0.0"; then
+            echo "build-tools;34.0.0 уже установлен — пропускаем"
+          else
+            yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" "build-tools;34.0.0"
+          fi
+
+          # Принимаем лицензии
+          yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --licenses || true
+
       - name: Clean and Build
         script: |
+          export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
           rm -rf .buildozer
-          yes | buildozer android debug
+          yes | buildozer -v android debug
+
     artifacts:
       - bin/*.apk
