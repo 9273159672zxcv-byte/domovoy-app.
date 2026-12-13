@@ -4,9 +4,7 @@ workflows:
     instance_type: linux_x2
     max_build_duration: 120
     environment:
-      # Поле android_sdk удалено — оно не поддерживается Codemagic
-      vars:
-        # Переменные, если нужны
+      # vars удалён — он был пустой
     scripts:
       - name: Install dependencies
         script: |
