@@ -13,7 +13,6 @@ workflows:
           pip3 install --upgrade pip
           pip3 install buildozer cython==0.29.33
           
-          # Принудительно скачиваем build-tools и принимаем лицензии
           SDK_PATH="/Users/builder/.buildozer/android/platform/android-sdk"
           yes | $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH --licenses
           $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH "build-tools;34.0.0"
