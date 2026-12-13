@@ -4,18 +4,27 @@ import json
 import re
 import threading
 from datetime import datetime, timedelta
-from plyer import stt, tts
-from jnius import autoclass
+from gtts import gTTS
+from plyer import tts
+from jnius import autoclass, PythonJavaClass, java_method
 import requests
 
-# Настройки Android
+# --- Настройки Android ---
 PythonActivity = autoclass('org.kivy.android.PythonActivity')
 Context = autoclass('android.content.Context')
 AudioManager = autoclass('android.media.AudioManager')
 
+# --- Для нативной записи звука ---
+MediaRecorder = autoclass('android.media.MediaRecorder')
+AudioSource = autoclass('android.media.MediaRecorder$AudioSource')
+OutputFormat = autoclass('android.media.MediaRecorder$OutputFormat')
+AudioEncoder = autoclass('android.media.MediaRecorder$AudioEncoder')
+
+# --- API ---
 API_KEY = "pza_wVLge78Cu4eFAvFN5zai0Krh0xIP1G4W"
 API_URL = "https://api.polza.ai/api/v1/chat/completions"
 
+# --- Файлы ---
 ALARMS_FILE = 'alarms.json'
 REMINDERS_FILE = 'reminders.json'
 NOTES_DIR = 'notes'
@@ -81,7 +90,7 @@ def save_note(text):
     with open(filename, 'w', encoding='utf-8') as f: f.write(text)
 
 def background_monitor():
-    """Фоновый монитор будильников (пока работает только при открытом приложении)"""
+    """Фоновый монитор будильников"""
     global alarms, reminders
     while True:
         now = datetime.now()
@@ -104,33 +113,51 @@ def background_monitor():
                 save_data()
         time.sleep(10)
 
-def listen_once():
-    """Записывает 5 секунд и возвращает текст"""
+def record_audio(duration=5):
+    """Запись звука через нативный Android MediaRecorder"""
     try:
-        stt.start()
-        time.sleep(5) 
-        stt.stop()
+        # Получаем путь к файлу в кэше приложения
+        context = PythonActivity.mActivity
+        cache_dir = context.getCacheDir().getAbsolutePath()
+        audio_file = os.path.join(cache_dir, "record.3gp")
         
-        timeout = time.time() + 3
-        while time.time() < timeout:
-            if stt.results and len(stt.results) > 0:
-                return stt.results[0].lower()
-            time.sleep(0.1)
-            
-        return "Не удалось распознать"
+        # Создаем MediaRecorder
+        recorder = MediaRecorder()
+        recorder.setAudioSource(AudioSource.MIC)
+        recorder.setOutputFormat(OutputFormat.THREE_GPP)
+        recorder.setAudioEncoder(AudioEncoder.AMR_NB)
+        recorder.setOutputFile(audio_file)
+        recorder.prepare()
+        recorder.start()
+        
+        time.sleep(duration)
+        
+        recorder.stop()
+        recorder.release()
+        
+        return audio_file
     except Exception as e:
-        print(f"Ошибка STT: {e}")
+        print(f"Ошибка записи: {e}")
+        return None
+
+def listen_once():
+    """Записывает 5 секунд и возвращает текст (пока заглушка, потом подключим распознавание)"""
+    # Пока просто записываем и возвращаем сообщение
+    # В следующем шаге мы подключим распознавание через SpeechRecognizer или API
+    audio_file = record_audio(5)
+    if audio_file:
+        return "Запись прошла успешно"
+    else:
         return "Ошибка записи"
 
-# Этот цикл запускается из main.py в отдельном потоке при нажатии кнопки
+# Этот цикл запускается из main.py при нажатии кнопки
 def main_loop():
-    # Запускаем фоновый монитор будильников
     threading.Thread(target=background_monitor, daemon=True).start()
     
     while True:
         try:
             text = listen_once()
-            if not text or "Ошибка" in text or "Не удалось" in text: 
+            if not text or "Ошибка" in text: 
                 time.sleep(1)
                 continue
             
@@ -151,7 +178,6 @@ def main_loop():
                 
             if "домовой" in text:
                 say("Да, я слушаю.")
-                # Здесь можно добавить логику для второй команды
                 continue
                 
             if "запиши" in text or "запомни" in text:
