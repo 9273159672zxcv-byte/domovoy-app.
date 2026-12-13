@@ -14,6 +14,9 @@ android.archs = arm64-v8a
 android.accept_sdk_license = True
 android.skip_update = False
 android.build_tools_version = 35.0.0
+android.ndk = 28c
+
+p4a.branch = v2024.01.21
 
 [buildozer]
 log_level = 2
