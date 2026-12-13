@@ -16,7 +16,7 @@ workflows:
           export JAVA_HOME=$(/usr/libexec/java_home -v 17)
           export PATH=$JAVA_HOME/bin:$PATH
 
-          # Очистка кэша (пока оставляем для отладки)
+          # Очистка кэша (оставляем для отладки)
           rm -rf "$HOME/.buildozer" "$CM_BUILD_DIR/.buildozer"
 
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
@@ -43,7 +43,7 @@ workflows:
           mkdir -p tools/bin
           ln -sfn "$CMDLINE" tools/bin/sdkmanager
 
-          # Используем yes | для надежного принятия всех лицензий
+          # Устанавливаем build-tools и платформу API 34
           yes | "$CMDLINE" --sdk_root="$SDK_DIR" \
             "build-tools;35.0.0" "build-tools;34.0.0" "platforms;android-34" || true
 
