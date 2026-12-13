@@ -5,7 +5,6 @@ from kivy.uix.button import Button
 from kivy.clock import Clock
 import threading
 
-# Импортируем наш основной код
 import voice_app
 
 class DomovoyApp(App):
@@ -21,16 +20,11 @@ class DomovoyApp(App):
 
     def start_voice(self, instance):
         self.status_label.text = "Слушаю..."
-        self.btn.disabled = True # Блокируем кнопку, пока идет запись
-        
-        # Запускаем в отдельном потоке, чтобы не вешать интерфейс
+        self.btn.disabled = True
         threading.Thread(target=self._listen_and_process, daemon=True).start()
 
     def _listen_and_process(self):
-        # Вызываем функцию из voice_app
         result_text = voice_app.listen_once()
-        
-        # Обновляем интерфейс в главном потоке
         Clock.schedule_once(lambda dt: self.update_ui(result_text))
 
     def update_ui(self, text):
