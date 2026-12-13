@@ -11,6 +11,12 @@ workflows:
           brew install python3
           pip3 install --upgrade pip
           pip3 install buildozer cython==0.29.33
+      - name: Pre-install Android build-tools
+        script: |
+          SDK_PATH="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_PATH"
+          yes | "$SDK_PATH/tools/bin/sdkmanager" --sdk_root="$SDK_PATH" --licenses
+          "$SDK_PATH/tools/bin/sdkmanager" --sdk_root="$SDK_PATH" "build-tools;34.0.0"
       - name: Clean and Build
         script: |
           rm -rf .buildozer
