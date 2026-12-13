@@ -1,11 +1,10 @@
 workflows:
-  android-workflow:
-    name: Android Workflow
+  android-build:
+    name: Android Build
     instance_type: mac_mini_m2
     max_build_duration: 120
     environment:
-      android_sdk: 34
-      android_ndk: 26b
+      ndk: r26b
     scripts:
       - name: Install dependencies
         script: |
@@ -13,6 +12,12 @@ workflows:
           sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
           pip3 install --upgrade pip
           pip3 install buildozer cython==0.29.33
+          
+          # Принудительно скачиваем build-tools и принимаем лицензии
+          SDK_PATH="/Users/builder/.buildozer/android/platform/android-sdk"
+          yes | $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH --licenses
+          $SDK_PATH/tools/bin/sdkmanager --sdk_root=$SDK_PATH "build-tools;34.0.0"
+          
       - name: Build with Buildozer
         script: |
           buildozer -v android debug
