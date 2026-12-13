@@ -1,15 +1,17 @@
 import os
-import time
-import threading
+import json
 import requests
 from plyer import tts
 from jnius import autoclass, PythonJavaClass, java_method
 
-# Android классы для нативного распознавания
+# Android классы
 PythonActivity = autoclass('org.kivy.android.PythonActivity')
 SpeechRecognizer = autoclass('android.speech.SpeechRecognizer')
 RecognizerIntent = autoclass('android.speech.RecognizerIntent')
 Intent = autoclass('android.content.Intent')
+Context = autoclass('android.content.Context')
+AudioManager = autoclass('android.media.AudioManager')
+MediaPlayer = autoclass('android.media.MediaPlayer')
 
 API_KEY = "pza_wVLge78Cu4eFAvFN5zai0Krh0xIP1G4W"
 API_URL = "https://api.polza.ai/api/v1/chat/completions"
@@ -19,6 +21,8 @@ status_callback = None
 _activity = None
 _recognizer = None
 _listener = None
+_music_player = None
+_current_volume = 50
 
 def set_logger(callback):
     global logger_callback
@@ -39,19 +43,43 @@ def say(text):
     except Exception as e:
         log(f"Ошибка TTS: {e}")
 
+def set_volume(level):
+    global _current_volume
+    _current_volume = max(0, min(100, level))
+    try:
+        audio_manager = PythonActivity.mActivity.getSystemService(Context.AUDIO_SERVICE)
+        max_vol = audio_manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        new_vol = int((_current_volume / 100) * max_vol)
+        audio_manager.setStreamVolume(AudioManager.STREAM_MUSIC, new_vol, 0)
+        log(f"Громкость: {_current_volume}%")
+    except Exception as e:
+        log(f"Ошибка громкости: {e}")
+
+def play_audio_url(url):
+    global _music_player
+    try:
+        if _music_player:
+            _music_player.stop()
+            _music_player.release()
+        _music_player = MediaPlayer()
+        _music_player.setDataSource(url)
+        # Используем prepareAsync, чтобы не вешать интерфейс!
+        _music_player.prepareAsync()
+        _music_player.start()
+        log("Аудио запущено.")
+    except Exception as e:
+        log(f"Ошибка аудио: {e}")
+
 def ask_llm(user_message):
     log(f"Отправка в LLM: {user_message[:50]}...")
     set_status("Думаю...")
     headers = {"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"}
     payload = {"model": "deepseek-chat", "messages": [{"role": "user", "content": user_message}]}
-    
     try:
         response = requests.post(API_URL, headers=headers, json=payload, timeout=20)
         if response.status_code == 200:
             answer = response.json()["choices"][0]["message"]["content"]
-            log(f"Получен ответ: {answer[:50]}...")
             return answer
-        log(f"Ошибка API: статус {response.status_code}")
         return "Ошибка API."
     except Exception as e:
         log(f"Ошибка сети: {e}")
@@ -101,7 +129,7 @@ class RecognitionListener(PythonJavaClass):
             else:
                 self.on_error(-1)
         except Exception as e:
-            log(f"Ошибка извлечения результатов: {e}")
+            log(f"Ошибка извлечения: {e}")
             self.on_error(-1)
 
     @java_method('(Landroid/os/Bundle;)V')
@@ -117,7 +145,7 @@ def listen_once(status_cb):
     status_callback = status_cb
 
     try:
-        log("Инициализация распознавания...")
+        log("Инициализация...")
         set_status("Слушаю...")
 
         _activity = PythonActivity.mActivity
@@ -126,16 +154,34 @@ def listen_once(status_cb):
             _recognizer = SpeechRecognizer.createSpeechRecognizer(_activity)
 
         def on_result(text):
+            text = text.lower()
             log(f"Распознано: {text}")
-            set_status(f"Распознано: {text}")
+            set_status(f"Вы: {text}")
+            
+            # Проверка на команды
+            if "стоп" in text or "останови" in text:
+                if _music_player:
+                    _music_player.stop()
+                say("Остановил.")
+                return
+            if "громче" in text:
+                set_volume(_current_volume + 20)
+                say("Громче.")
+                return
+            if "тише" in text:
+                set_volume(_current_volume - 20)
+                say("Тише.")
+                return
+            
+            # Если команда не распознана — идем в нейросеть
             answer = ask_llm(text)
             say(answer)
             set_status(f"Ответ: {answer}")
 
         def on_error(code):
-            if code == 6:  # SPEECH_TIMEOUT
+            if code == 6:
                 set_status("Не услышал.")
-            elif code == 7:  # NO_MATCH
+            elif code == 7:
                 set_status("Не понял.")
             else:
                 set_status(f"Ошибка распознавания ({code}).")
