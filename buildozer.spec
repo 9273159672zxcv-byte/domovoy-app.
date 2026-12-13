@@ -5,17 +5,17 @@ package.domain = org.test
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,txt
 version = 0.1
-requirements = python3,kivy,requests,urllib3,idna,certifi,chardet,click,gtts,plyer,pyjnius
+requirements = python3,kivy,requests,gtts,plyer,pyjnius
 orientation = portrait
 android.permissions = RECORD_AUDIO, INTERNET, WAKE_LOCK
 android.api = 34
 android.minapi = 21
 android.archs = arm64-v8a
 android.accept_sdk_license = True
-android.skip_update = False
+android.skip_update = True
 android.build_tools_version = 35.0.0
-android.ndk = 28c
-p4a.branch = develop
+android.ndk = 25b
+p4a.branch = v2024.01.21
 
 [buildozer]
 log_level = 2
