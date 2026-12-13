@@ -3,11 +3,10 @@ title = Domovoy
 package.name = domovoy
 package.domain = org.test
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,json,txt
+source.include_exts = py,png,jpg,kv,atlas,json,txt,mp3
 version = 0.1
 
-# Убрали speechrecognition (ломает сборку на Android), 
-# оставили только нужное
+# Убрали speech_recognition и yt-dlp, добавили только рабочее
 requirements = python3,kivy,requests,plyer,pyjnius
 
 orientation = portrait
