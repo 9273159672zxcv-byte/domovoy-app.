@@ -4,6 +4,7 @@ from gtts import gTTS
 from plyer import tts
 from jnius import autoclass, PythonJavaClass, java_method
 import requests
+import re
 
 # --- Настройки Android ---
 PythonActivity = autoclass('org.kivy.android.PythonActivity')
@@ -22,6 +23,21 @@ API_URL = "https://api.polza.ai/api/v1/chat/completions"
 
 logger_callback = None
 status_callback = None
+current_volume = 50
+
+# --- Список радиостанций (ссылки на потоки) ---
+RADIO_STATIONS = {
+    "европа плюс": "http://ep128.hostingradio.ru:8030/ep128",
+    "ретро фм": "https://retro.hostingradio.ru:8043/retro256.mp3",
+    "наше радио": "http://nashe1.hostingradio.ru/nashe-128.mp3",
+    "русское радио": "http://rusradio.hostingradio.ru/rusradio128.mp3",
+    "радио шансон": "https://chanson.hostingradio.ru:8041/chanson256.mp3",
+    "юлдаш": "http://radio.mediacdn.ru/uldash_new.mp3",
+    "роксана": "https://stream.roksanaradio.ru/roksana.aac",
+    "z100": "https://stream.revma.ihrhls.com/zc1469.mp3",
+    "q104.3": "https://stream.revma.ihrhls.com/zc1465",
+    "wqxr": "http://stream.wqxr.org/wqxr.aac",
+}
 
 def set_logger(callback):
     global logger_callback
@@ -41,6 +57,19 @@ def say(text):
         tts.speak(text)
     except Exception as e:
         log(f"Ошибка TTS: {e}")
+
+def set_volume(level):
+    global current_volume
+    current_volume = max(0, min(100, level))
+    try:
+        activity = PythonActivity.mActivity
+        audio_manager = activity.getSystemService(Context.AUDIO_SERVICE)
+        max_vol = audio_manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        new_vol = int(max_vol * (current_volume / 100.0))
+        audio_manager.setStreamVolume(AudioManager.STREAM_MUSIC, new_vol, 0)
+        log(f"Громкость: {current_volume}%")
+    except Exception as e:
+        log(f"Ошибка громкости: {e}")
 
 def record_audio(duration=5):
     try:
@@ -82,6 +111,44 @@ def ask_llm(user_message):
         log(f"Ошибка сети: {e}")
         return "Проблема с интернетом."
 
+def process_command(text):
+    global current_volume
+    text_lower = text.lower()
+    
+    # --- Управление громкостью ---
+    vol_match = re.search(r'(громкость|звук).*?(\d+)', text_lower)
+    if vol_match:
+        val = int(vol_match.group(2))
+        set_volume(val)
+        return f"Громкость {val}%"
+    
+    if any(word in text_lower for word in ["громче", "прибавь", "увеличь", "погромче"]):
+        set_volume(current_volume + 20)
+        return "Сделал громче."
+    
+    if any(word in text_lower for word in ["тише", "убавь", "уменьши", "потише"]):
+        set_volume(current_volume - 20)
+        return "Сделал тише."
+    
+    if any(word in text_lower for word in ["выключи звук", "без звука", "мьют", "mute"]):
+        set_volume(0)
+        return "Звук выключен."
+    
+    if any(word in text_lower for word in ["включи звук", "верни звук", "unmute"]):
+        set_volume(50)
+        return "Звук включен."
+    
+    # --- Радио ---
+    if "радио" in text_lower or "включи" in text_lower:
+        for station_name, stream_url in RADIO_STATIONS.items():
+            if station_name in text_lower:
+                # Пока просто говорим, что включаем (без реального плеера)
+                return f"Включаю {station_name}."
+        return "Не понял, какое радио включить."
+    
+    # --- Если команда не распознана, отправляем в LLM ---
+    return ask_llm(text)
+
 def listen_once(status_cb):
     global status_callback
     status_callback = status_cb
@@ -93,18 +160,12 @@ def listen_once(status_cb):
         return
     
     # 2. Заглушка распознавания (пока)
-    # В реальности здесь будет SpeechRecognizer
-    text = "Привет, как дела?"
+    text = "Сделай громче"
     log(f"[ЗАГЛУШКА] Распознано: {text}")
     
     # 3. Обработка команды
-    if "громче" in text.lower():
-        answer = "Сделал громче."
-    elif "тише" in text.lower():
-        answer = "Сделал тише."
-    else:
-        answer = ask_llm(text)
+    response = process_command(text)
     
     # 4. Ответ
-    say(answer)
-    set_status(f"Ответ: {answer}")
+    say(response)
+    set_status(f"Ответ: {response}")
