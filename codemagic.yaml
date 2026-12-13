@@ -12,39 +12,35 @@ workflows:
           pip3 install --upgrade pip
           pip3 install buildozer cython==0.29.33
 
-      - name: Install Android build-tools
+      - name: Pre-build to create SDK folder
         script: |
           export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
-          SDK_ROOT="/usr/local/share/android-sdk"
-          SDK_MANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          # Запускаем сборку, чтобы Buildozer создал папку .buildozer/android/platform/android-sdk
+          # Она упадёт с ошибкой Aidl, но нам это и нужно
+          yes | buildozer android debug || true
 
-          # Страховка: если файла нет по этому пути, ищем его
-          if [ ! -f "$SDK_MANAGER" ]; then
-            echo "Не найден $SDK_MANAGER, ищем sdkmanager..."
-            SDK_MANAGER=$(find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -1)
-          fi
-
-          if [ -z "$SDK_MANAGER" ] || [ ! -f "$SDK_MANAGER" ]; then
-            echo "sdkmanager не найден вообще. Проверьте SDK."
-            exit 1
-          fi
+      - name: Install build-tools into Buildozer's SDK
+        script: |
+          export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          SDK_MANAGER="$SDK_ROOT/tools/bin/sdkmanager"
 
           echo "Используем sdkmanager: $SDK_MANAGER"
 
-          # Проверяем, установлен ли уже build-tools
-          if "$SDK_MANAGER" --list_installed 2>/dev/null | grep -q "build-tools;34.0.0"; then
-            echo "build-tools;34.0.0 уже установлен — пропускаем"
-          else
-            yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" "build-tools;34.0.0"
+          if [ ! -f "$SDK_MANAGER" ]; then
+            echo "sdkmanager не найден в $SDK_MANAGER"
+            exit 1
           fi
 
-          # Принимаем лицензии
-          yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --licenses || true
+          # Устанавливаем build-tools именно в SDK Buildozer'а
+          yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" "build-tools;34.0.0"
+          yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --licenses
 
       - name: Clean and Build
         script: |
           export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
           rm -rf .buildozer
+          # Теперь Buildozer должен найти aidl в своей папке
           yes | buildozer -v android debug
 
     artifacts:
