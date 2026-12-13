@@ -16,29 +16,28 @@ workflows:
           export JAVA_HOME=$(/usr/libexec/java_home -v 17)
           export PATH=$JAVA_HOME/bin:$PATH
 
-          rm -rf "$HOME/.buildozer" "$CM_BUILD_DIR/.buildozer"
+          # Кэш не удаляем, чтобы сборка шла быстрее
+          # rm -rf "$HOME/.buildozer" "$CM_BUILD_DIR/.buildozer"
 
+          # Настройка SDK (если папка уже есть, скрипт просто пропустит шаги)
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_DIR"
-          cd "$SDK_DIR"
+          if [ ! -d "$SDK_DIR/platforms/android-34" ]; then
+            mkdir -p "$SDK_DIR"
+            cd "$SDK_DIR"
+            curl -fL -o commandlinetools.zip \
+              https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
+            unzip -q commandlinetools.zip
+            [ -d cmdline-tools ] || { echo "ERROR: cmdline-tools not found"; ls -la; exit 1; }
 
-          curl -fL -o commandlinetools.zip \
-            https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
-          unzip -q commandlinetools.zip
-          [ -d cmdline-tools ] || { echo "ERROR: cmdline-tools not found"; ls -la; exit 1; }
+            mkdir -p tools
+            cp -R cmdline-tools/bin tools/
+            cp -R cmdline-tools/lib tools/
+            chmod +x tools/bin/*
 
-          mkdir -p tools
-          cp -R cmdline-tools/bin tools/
-          cp -R cmdline-tools/lib tools/
-          chmod +x tools/bin/*
-
-          SDKMANAGER="$SDK_DIR/tools/bin/sdkmanager --sdk_root=$SDK_DIR"
-
-          yes | $SDKMANAGER --licenses > /dev/null
-          $SDKMANAGER "build-tools;35.0.0" "platforms;android-34" "platform-tools"
-
-          [ -d "$SDK_DIR/build-tools/35.0.0" ] || { echo "ERROR: build-tools 35.0.0 missing"; exit 1; }
-          [ -d "$SDK_DIR/platforms/android-34" ] || { echo "ERROR: API 34 missing"; exit 1; }
+            SDKMANAGER="$SDK_DIR/tools/bin/sdkmanager --sdk_root=$SDK_DIR"
+            yes | $SDKMANAGER --licenses > /dev/null
+            $SDKMANAGER "build-tools;35.0.0" "platforms;android-34" "platform-tools"
+          fi
 
           cd "$CM_BUILD_DIR"
           buildozer -v android debug
