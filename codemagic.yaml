@@ -1,45 +1,20 @@
 workflows:
-  android-build:
-    name: Android Build
+  android-workflow:
+    name: Android Workflow
     instance_type: mac_mini_m2
     max_build_duration: 120
     environment:
-      java: 17
+      android_sdk: 34
+      android_ndk: 26b
     scripts:
       - name: Install dependencies
         script: |
-          brew install autoconf automake libtool pkg-config
-          python3 -m pip install --upgrade pip setuptools wheel
-          python3 -m pip install "cython==0.29.37" buildozer
-      - name: Prepare SDK and Build
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
+          pip3 install --upgrade pip
+          pip3 install buildozer cython==0.29.33
+      - name: Build with Buildozer
         script: |
-          export JAVA_HOME=$(/usr/libexec/java_home -v 17)
-          export PATH=$JAVA_HOME/bin:$PATH
-
-          # Кэш не удаляем, чтобы сборка шла быстрее
-          # rm -rf "$HOME/.buildozer" "$CM_BUILD_DIR/.buildozer"
-
-          # Настройка SDK (если папка уже есть, скрипт просто пропустит шаги)
-          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          if [ ! -d "$SDK_DIR/platforms/android-34" ]; then
-            mkdir -p "$SDK_DIR"
-            cd "$SDK_DIR"
-            curl -fL -o commandlinetools.zip \
-              https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
-            unzip -q commandlinetools.zip
-            [ -d cmdline-tools ] || { echo "ERROR: cmdline-tools not found"; ls -la; exit 1; }
-
-            mkdir -p tools
-            cp -R cmdline-tools/bin tools/
-            cp -R cmdline-tools/lib tools/
-            chmod +x tools/bin/*
-
-            SDKMANAGER="$SDK_DIR/tools/bin/sdkmanager --sdk_root=$SDK_DIR"
-            yes | $SDKMANAGER --licenses > /dev/null
-            $SDKMANAGER "build-tools;35.0.0" "platforms;android-34" "platform-tools"
-          fi
-
-          cd "$CM_BUILD_DIR"
           buildozer -v android debug
     artifacts:
       - bin/*.apk
