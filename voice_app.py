@@ -1,32 +1,18 @@
 import os
 import time
+import json
 from gtts import gTTS
 from plyer import tts
-from jnius import autoclass, PythonJavaClass, java_method
+from jnius import autoclass
 import requests
 import re
 from datetime import datetime
-from kivy.clock import Clock  # <-- ДОБАВЛЕНО
+import speech_recognition as sr
 
 # --- Настройки Android ---
 PythonActivity = autoclass('org.kivy.android.PythonActivity')
 Context = autoclass('android.content.Context')
 AudioManager = autoclass('android.media.AudioManager')
-
-# --- Нативная запись ---
-MediaRecorder = autoclass('android.media.MediaRecorder')
-AudioSource = autoclass('android.media.MediaRecorder$AudioSource')
-OutputFormat = autoclass('android.media.MediaRecorder$OutputFormat')
-AudioEncoder = autoclass('android.media.MediaRecorder$AudioEncoder')
-
-# --- Медиаплеер для радио ---
-MediaPlayer = autoclass('android.media.MediaPlayer')
-
-# --- Нативное распознавание ---
-Intent = autoclass('android.content.Intent')
-RecognizerIntent = autoclass('android.speech.RecognizerIntent')
-SpeechRecognizer = autoclass('android.speech.SpeechRecognizer')
-Locale = autoclass('java.util.Locale')
 
 # --- API ---
 API_KEY = "pza_wVLge78Cu4eFAvFN5zai0Krh0xIP1G4W"
@@ -35,7 +21,7 @@ API_URL = "https://api.polza.ai/api/v1/chat/completions"
 logger_callback = None
 status_callback = None
 current_volume = 50
-radio_player = None
+r = sr.Recognizer()
 
 # --- Радио ---
 RADIO_STATIONS = {
@@ -50,6 +36,17 @@ RADIO_STATIONS = {
     "q104.3": "https://stream.revma.ihrhls.com/zc1465",
     "wqxr": "http://stream.wqxr.org/wqxr.aac",
 }
+
+# --- Будильники (заготовка) ---
+ALARMS_FILE = 'alarms.json'
+alarms = []
+if os.path.exists(ALARMS_FILE):
+    try:
+        with open(ALARMS_FILE, 'r', encoding='utf-8') as f: alarms = json.load(f)
+    except: pass
+
+def save_alarms():
+    with open(ALARMS_FILE, 'w', encoding='utf-8') as f: json.dump(alarms, f, ensure_ascii=False)
 
 def set_logger(callback):
     global logger_callback
@@ -83,42 +80,6 @@ def set_volume(level):
     except Exception as e:
         log(f"Ошибка громкости: {e}")
 
-def play_radio(station_name):
-    global radio_player
-    if radio_player:
-        try:
-            radio_player.stop()
-            radio_player.release()
-        except: pass
-        radio_player = None
-    
-    url = RADIO_STATIONS.get(station_name.lower())
-    if not url:
-        return f"Не знаю радио {station_name}."
-    
-    try:
-        radio_player = MediaPlayer()
-        radio_player.setDataSource(url)
-        radio_player.prepare()
-        radio_player.start()
-        log(f"Играет: {station_name}")
-        return f"Включаю {station_name}."
-    except Exception as e:
-        log(f"Ошибка радио: {e}")
-        return "Не удалось включить радио."
-
-def stop_radio():
-    global radio_player
-    if radio_player:
-        try:
-            radio_player.stop()
-            radio_player.release()
-        except: pass
-        radio_player = None
-        log("Радио остановлено.")
-        return "Радио выключено."
-    return "Радио не играет."
-
 def ask_llm(user_message):
     log(f"Отправка в LLM: {user_message[:50]}...")
     set_status("Думаю...")
@@ -139,7 +100,7 @@ def process_command(text):
     global current_volume
     text_lower = text.lower()
     
-    # --- Управление громкостью ---
+    # Громкость
     vol_match = re.search(r'(громкость|звук).*?(\d+)', text_lower)
     if vol_match:
         val = int(vol_match.group(2))
@@ -162,118 +123,54 @@ def process_command(text):
         set_volume(50)
         return "Звук включен."
     
-    # --- Радио ---
-    if "радио" in text_lower or "включи" in text_lower:
+    # Радио (пока только говорит, что включает)
+    if "радио" in text_lower:
         for station_name in RADIO_STATIONS.keys():
             if station_name in text_lower:
-                return play_radio(station_name)
+                return f"Включаю {station_name} (плеер пока не подключен)."
         return "Не понял, какое радио включить."
     
-    if "выключи радио" in text_lower or "стоп радио" in text_lower:
-        return stop_radio()
+    # Будильник
+    if "будильник" in text_lower or "разбуди" in text_lower:
+        time_match = re.search(r'(\d{1,2})[:.]?\s*(\d{2})', text_lower)
+        if time_match:
+            hours = int(time_match.group(1))
+            minutes = int(time_match.group(2))
+            time_str = f"{hours:02d}:{minutes:02d}"
+            alarms.append({'time': time_str, 'triggered_today': False})
+            save_alarms()
+            return f"Будильник на {time_str} установлен."
+        return "Не расслышал время."
     
-    # --- Если команда не распознана, отправляем в LLM ---
+    # Если не команда — в LLM
     return ask_llm(text)
-
-# --- Callback для распознавания ---
-class SpeechListener(PythonJavaClass):
-    __javainterfaces__ = ['android/speech/RecognitionListener']
-    __javacontext__ = 'app'
-
-    def __init__(self, callback):
-        super().__init__()
-        self.callback = callback
-
-    @java_method('(Landroid/os/Bundle;)V')
-    def onReadyForSpeech(self, params):
-        log("Готов слушать...")
-
-    @java_method('()V')
-    def onBeginningOfSpeech(self):
-        log("Слышу голос...")
-
-    @java_method('(F)V')
-    def onRmsChanged(self, rmsdB):
-        pass
-
-    @java_method('([B)V')
-    def onBufferReceived(self, buffer):
-        pass
-
-    @java_method('()V')
-    def onEndOfSpeech(self):
-        log("Речь закончилась.")
-
-    @java_method('(I)V')
-    def onError(self, error):
-        log(f"Ошибка распознавания: {error}")
-        self.callback("")
-
-    @java_method('(Landroid/os/Bundle;)V')
-    def onResults(self, results):
-        try:
-            matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-            if matches and matches.size() > 0:
-                text = matches.get(0)
-                log(f"Распознано: {text}")
-                self.callback(text)
-            else:
-                self.callback("")
-        except Exception as e:
-            log(f"Ошибка получения результатов: {e}")
-            self.callback("")
-
-    @java_method('(Landroid/os/Bundle;)V')
-    def onPartialResults(self, partialResults):
-        pass
-
-    @java_method('(Landroid/os/Bundle;)V')
-    def onEvent(self, eventType, params):
-        pass
 
 def listen_once(status_cb):
     global status_callback
     status_callback = status_cb
     
     try:
-        log("Запускаю распознавание...")
+        log("Начинаю запись...")
         set_status("Слушаю...")
         
-        # --- ВАЖНО: Запускаем SpeechRecognizer в ГЛАВНОМ потоке через Clock ---
-        def start_recognizer(dt):
-            try:
-                activity = PythonActivity.mActivity
-                recognizer = SpeechRecognizer.createSpeechRecognizer(activity)
-                
-                listener = SpeechListener(lambda text: _handle_result(text))
-                recognizer.setRecognitionListener(listener)
-                
-                intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale("ru", "RU"))
-                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Говорите...")
-                
-                recognizer.startListening(intent)
-                log("Слушаю... (ожидание речи)")
-            except Exception as e:
-                log(f"Ошибка запуска распознавания: {e}")
-                set_status("Ошибка распознавания")
+        with sr.Microphone() as source:
+            r.adjust_for_ambient_noise(source, duration=0.5)
+            audio = r.listen(source, timeout=5, phrase_time_limit=5)
         
-        # Перебрасываем запуск в главный поток
-        Clock.schedule_once(start_recognizer, 0)
+        log("Запись завершена. Распознаю...")
+        text = r.recognize_google(audio, language="ru-RU").lower()
+        log(f"Распознано: {text}")
         
-        # Ждем результата (максимум 10 секунд)
-        time.sleep(10)
+        response = process_command(text)
+        say(response)
+        set_status(f"Ответ: {response}")
         
-    except Exception as e:
-        log(f"Ошибка распознавания: {e}")
-        set_status("Ошибка распознавания")
-
-def _handle_result(text):
-    if not text:
+    except sr.WaitTimeoutError:
+        log("Таймаут записи.")
+        set_status("Не услышал.")
+    except sr.UnknownValueError:
+        log("Не удалось распознать.")
         set_status("Не понял.")
-        return
-    
-    response = process_command(text)
-    say(response)
-    set_status(f"Ответ: {response}")
+    except Exception as e:
+        log(f"Ошибка: {e}")
+        set_status("Ошибка.")
