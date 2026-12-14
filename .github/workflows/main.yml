@@ -19,6 +19,7 @@ jobs:
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_DIR/tools"
           mkdir -p "$SDK_DIR/build-tools"
+          mkdir -p "$SDK_DIR/platforms"
 
           cd "$SDK_DIR"
           python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip', 'commandlinetools.zip')"
@@ -32,8 +33,15 @@ jobs:
           mv android-14 34.0.0 2>/dev/null || mv android-* 34.0.0 2>/dev/null || true
           rm -f build-tools.zip
 
+          cd "$SDK_DIR/platforms"
+          python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.google.com/android/repository/platform-34_r02.zip', 'platform-34.zip')"
+          unzip -q platform-34.zip
+          mv android-14 android-34 2>/dev/null || mv android-* android-34 2>/dev/null || true
+          rm -f platform-34.zip
+
           [ -f "$SDK_DIR/build-tools/34.0.0/aidl" ] || { echo "ERROR: aidl not found"; ls -la; exit 1; }
           [ -f "$SDK_DIR/tools/bin/sdkmanager" ] || { echo "ERROR: sdkmanager not found"; ls -la "$SDK_DIR/tools"; exit 1; }
+          [ -d "$SDK_DIR/platforms/android-34" ] || { echo "ERROR: platform 34 not found"; ls -la "$SDK_DIR/platforms"; exit 1; }
 
       - name: Build APK
         run: |
