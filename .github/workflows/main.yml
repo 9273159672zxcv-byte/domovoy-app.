@@ -14,31 +14,38 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Pre-install Android Build-Tools
+      - name: Pre-install Android SDK and Build-Tools
         run: |
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_DIR/tools"
           mkdir -p "$SDK_DIR/build-tools"
+          mkdir -p "$SDK_DIR/platforms"
 
           # 1. Скачиваем cmdline-tools через python3
           cd "$SDK_DIR"
           python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip', 'commandlinetools.zip')"
           unzip -q commandlinetools.zip
-          
-          # Перемещаем содержимое cmdline-tools в tools
           mv cmdline-tools/* tools/ 2>/dev/null || true
           rm -rf cmdline-tools commandlinetools.zip
 
-          # 2. Скачиваем build-tools через python3
+          # 2. Скачиваем build-tools 34.0.0 через python3
           cd "$SDK_DIR/build-tools"
           python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.google.com/android/repository/build-tools_r34-linux.zip', 'build-tools.zip')"
           unzip -q build-tools.zip
           mv android-14 34.0.0 2>/dev/null || mv android-* 34.0.0 2>/dev/null || true
           rm -f build-tools.zip
 
-          # 3. Проверяем, что всё на месте
+          # 3. Скачиваем platforms;android-34 через python3
+          cd "$SDK_DIR/platforms"
+          python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.google.com/android/repository/platform-34_r03.zip', 'platform-34.zip')"
+          unzip -q platform-34.zip
+          mv android-14 android-34 2>/dev/null || mv android-* android-34 2>/dev/null || true
+          rm -f platform-34.zip
+
+          # 4. Проверяем, что всё на месте
           [ -f "$SDK_DIR/build-tools/34.0.0/aidl" ] || { echo "ERROR: aidl not found"; ls -la; exit 1; }
           [ -f "$SDK_DIR/tools/bin/sdkmanager" ] || { echo "ERROR: sdkmanager not found"; ls -la "$SDK_DIR/tools"; exit 1; }
+          [ -d "$SDK_DIR/platforms/android-34" ] || { echo "ERROR: platform 34 not found"; ls -la "$SDK_DIR/platforms"; exit 1; }
 
       - name: Build APK
         run: |
