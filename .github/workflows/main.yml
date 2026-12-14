@@ -34,7 +34,7 @@ jobs:
           rm -f build-tools.zip
 
           cd "$SDK_DIR/platforms"
-          python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.google.com/android/repository/platform-34-ext7_r03.zip', 'platform-34.zip')"
+          python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.google.com/android/repository/platform-34_r03.zip', 'platform-34.zip')"
           unzip -q platform-34.zip
           mv android-14 android-34 2>/dev/null || mv android-* android-34 2>/dev/null || true
           rm -f platform-34.zip
