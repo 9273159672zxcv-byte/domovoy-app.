@@ -1,39 +1,22 @@
-name: Build APK
+- name: Pre-install Android Build-Tools
+  run: |
+    SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+    mkdir -p "$SDK_DIR/tools"
+    mkdir -p "$SDK_DIR/build-tools"
 
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
+    # Копируем cmdline-tools из системного SDK в tools
+    cp -R /opt/android-sdk/cmdline-tools/latest/* "$SDK_DIR/tools/" 2>/dev/null || \
+    cp -R /usr/local/lib/android/sdk/cmdline-tools/latest/* "$SDK_DIR/tools/" 2>/dev/null || \
+    cp -R /opt/hostedtoolcache/android-sdk/* "$SDK_DIR/tools/" 2>/dev/null || true
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    container:
-      image: kivy/buildozer:latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+    chmod +x "$SDK_DIR/tools/bin/"* 2>/dev/null || true
 
-      - name: Pre-install Android Build-Tools
-        run: |
-          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_DIR/build-tools"
-          cd "$SDK_DIR/build-tools"
+    # Скачиваем build-tools через python3
+    cd "$SDK_DIR/build-tools"
+    python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.google.com/android/repository/build-tools_r34-linux.zip', 'build-tools.zip')"
+    unzip -q build-tools.zip
+    mv android-14 34.0.0 2>/dev/null || mv android-* 34.0.0 2>/dev/null || true
+    rm -f build-tools.zip
 
-          python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.google.com/android/repository/build-tools_r34-linux.zip', 'build-tools.zip')"
-          unzip -q build-tools.zip
-
-          mv android-14 34.0.0 2>/dev/null || mv android-* 34.0.0 2>/dev/null || true
-          rm -f build-tools.zip
-
-          [ -f "$SDK_DIR/build-tools/34.0.0/aidl" ] || { echo "ERROR: aidl not found"; ls -la; exit 1; }
-
-      - name: Build APK
-        run: |
-          yes | buildozer -v android debug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Domovoy-APK
-          path: bin/*.apk
+    [ -f "$SDK_DIR/build-tools/34.0.0/aidl" ] || { echo "ERROR: aidl not found"; ls -la; exit 1; }
+    [ -f "$SDK_DIR/tools/bin/sdkmanager" ] || { echo "ERROR: sdkmanager not found"; ls -la "$SDK_DIR/tools"; exit 1; }
