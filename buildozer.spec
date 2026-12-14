@@ -21,7 +21,8 @@ android.private_storage = True
 android.entrypoint = org.kivy.android.PythonActivity
 android.allow_backup = True
 
-p4a.branch = develop
+# ВАЖНО: убрали ветку develop, ставим стабильную
+p4a.branch = master
 
 [buildozer]
 log_level = 2
