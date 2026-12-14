@@ -1,17 +1,16 @@
 import os
-import json
+import time
+import threading
 import requests
 from plyer import tts
 from jnius import autoclass, PythonJavaClass, java_method
 
-# Android классы
 PythonActivity = autoclass('org.kivy.android.PythonActivity')
 SpeechRecognizer = autoclass('android.speech.SpeechRecognizer')
 RecognizerIntent = autoclass('android.speech.RecognizerIntent')
 Intent = autoclass('android.content.Intent')
 Context = autoclass('android.content.Context')
 AudioManager = autoclass('android.media.AudioManager')
-MediaPlayer = autoclass('android.media.MediaPlayer')
 
 API_KEY = "pza_wVLge78Cu4eFAvFN5zai0Krh0xIP1G4W"
 API_URL = "https://api.polza.ai/api/v1/chat/completions"
@@ -21,8 +20,6 @@ status_callback = None
 _activity = None
 _recognizer = None
 _listener = None
-_music_player = None
-_current_volume = 50
 
 def set_logger(callback):
     global logger_callback
@@ -43,33 +40,6 @@ def say(text):
     except Exception as e:
         log(f"Ошибка TTS: {e}")
 
-def set_volume(level):
-    global _current_volume
-    _current_volume = max(0, min(100, level))
-    try:
-        audio_manager = PythonActivity.mActivity.getSystemService(Context.AUDIO_SERVICE)
-        max_vol = audio_manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        new_vol = int((_current_volume / 100) * max_vol)
-        audio_manager.setStreamVolume(AudioManager.STREAM_MUSIC, new_vol, 0)
-        log(f"Громкость: {_current_volume}%")
-    except Exception as e:
-        log(f"Ошибка громкости: {e}")
-
-def play_audio_url(url):
-    global _music_player
-    try:
-        if _music_player:
-            _music_player.stop()
-            _music_player.release()
-        _music_player = MediaPlayer()
-        _music_player.setDataSource(url)
-        # Используем prepareAsync, чтобы не вешать интерфейс!
-        _music_player.prepareAsync()
-        _music_player.start()
-        log("Аудио запущено.")
-    except Exception as e:
-        log(f"Ошибка аудио: {e}")
-
 def ask_llm(user_message):
     log(f"Отправка в LLM: {user_message[:50]}...")
     set_status("Думаю...")
@@ -85,7 +55,6 @@ def ask_llm(user_message):
         log(f"Ошибка сети: {e}")
         return "Проблема с интернетом."
 
-# --- Класс для нативного слушания ---
 class RecognitionListener(PythonJavaClass):
     __javainterfaces__ = ['android/speech/RecognitionListener']
     __javacontext__ = 'app'
@@ -143,37 +112,16 @@ class RecognitionListener(PythonJavaClass):
 def listen_once(status_cb):
     global status_callback, _activity, _recognizer, _listener
     status_callback = status_cb
-
     try:
         log("Инициализация...")
         set_status("Слушаю...")
-
         _activity = PythonActivity.mActivity
-
         if _recognizer is None:
             _recognizer = SpeechRecognizer.createSpeechRecognizer(_activity)
 
         def on_result(text):
-            text = text.lower()
             log(f"Распознано: {text}")
-            set_status(f"Вы: {text}")
-            
-            # Проверка на команды
-            if "стоп" in text or "останови" in text:
-                if _music_player:
-                    _music_player.stop()
-                say("Остановил.")
-                return
-            if "громче" in text:
-                set_volume(_current_volume + 20)
-                say("Громче.")
-                return
-            if "тише" in text:
-                set_volume(_current_volume - 20)
-                say("Тише.")
-                return
-            
-            # Если команда не распознана — идем в нейросеть
+            set_status(f"Распознано: {text}")
             answer = ask_llm(text)
             say(answer)
             set_status(f"Ответ: {answer}")
@@ -197,7 +145,6 @@ def listen_once(status_cb):
 
         _recognizer.startListening(intent)
         log("Слушаю...")
-
     except Exception as e:
         log(f"Ошибка: {e}")
         set_status(f"Ошибка: {e}")
