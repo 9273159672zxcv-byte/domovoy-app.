@@ -2,18 +2,18 @@
   run: |
     SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
     mkdir -p "$SDK_DIR/build-tools"
-    mkdir -p "$SDK_DIR/tools/bin"
+    mkdir -p "$SDK_DIR/tools"
     
-    # 1. Скачиваем build-tools 34.0.0 напрямую
+    # 1. Копируем ВСЮ папку cmdline-tools из системного SDK в tools
+    cp -R /usr/local/lib/android/sdk/cmdline-tools/latest/* "$SDK_DIR/tools/"
+    chmod +x "$SDK_DIR/tools/bin/"*
+    
+    # 2. Скачиваем build-tools 34.0.0 напрямую
     cd "$SDK_DIR/build-tools"
     wget -q https://dl.google.com/android/repository/build-tools_r34-linux.zip
     unzip -q build-tools_r34-linux.zip
     mv android-14 34.0.0 2>/dev/null || mv android-* 34.0.0 2>/dev/null || true
     rm build-tools_r34-linux.zip
-    
-    # 2. Создаем tools/bin/sdkmanager (символическая ссылка на системный)
-    ln -sfn /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "$SDK_DIR/tools/bin/sdkmanager"
-    chmod +x "$SDK_DIR/tools/bin/sdkmanager"
     
     # 3. Проверяем, что aidl на месте
     [ -f "$SDK_DIR/build-tools/34.0.0/aidl" ] || { echo "ERROR: aidl not found"; ls -la; exit 1; }
