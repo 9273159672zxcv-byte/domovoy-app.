@@ -1,11 +1,26 @@
-- name: Pre-install Android Build-Tools
-  run: |
-    # Папка, которую ждет Buildozer
-    SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-    mkdir -p "$SDK_DIR"
-    
-    # Копируем системный SDK (он уже есть на GitHub Actions)
-    cp -R /usr/local/lib/android/sdk/* "$SDK_DIR/"
-    
-    # Проверяем, что aidl на месте
-    [ -f "$SDK_DIR/build-tools/34.0.0/aidl" ] || { echo "ERROR: aidl not found"; exit 1; }
+[app]
+title = Domovoy
+package.name = domovoy
+package.domain = org.test
+source.dir = .
+source.include_exts = py,png,jpg,kv,atlas,json,txt,mp3
+version = 0.1
+
+requirements = python3,kivy==2.3.0,requests,gtts,plyer,pyjnius,speechrecognition,urllib3,chardet,certifi,idna
+
+orientation = portrait
+android.permissions = RECORD_AUDIO, INTERNET, WAKE_LOCK, FOREGROUND_SERVICE, ACCESS_NETWORK_STATE, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE
+
+android.api = 34
+android.minapi = 21
+android.archs = arm64-v8a
+android.accept_sdk_license = True
+android.skip_update = True
+android.build_tools_version = 34.0.0
+android.ndk = 26b
+
+p4a.branch = master
+
+[buildozer]
+log_level = 2
+warn_on_root = 1
