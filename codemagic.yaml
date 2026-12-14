@@ -11,10 +11,39 @@ workflows:
           brew install autoconf automake libtool pkg-config
           python3 -m pip install --upgrade pip setuptools wheel
           python3 -m pip install "cython==0.29.37" buildozer
-      - name: Build with Buildozer
+      - name: Prepare SDK and Build
         script: |
           export JAVA_HOME=$(/usr/libexec/java_home -v 17)
           export PATH=$JAVA_HOME/bin:$PATH
+
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR/tools"
+          mkdir -p "$SDK_DIR/build-tools"
+          mkdir -p "$SDK_DIR/platforms"
+
+          cd "$SDK_DIR"
+          curl -fL -o commandlinetools.zip https://dl.google.com/android/repository/commandlinetools-mac-11076708_latest.zip
+          unzip -q commandlinetools.zip
+          mv cmdline-tools/* tools/ 2>/dev/null || true
+          rm -rf cmdline-tools commandlinetools.zip
+
+          cd "$SDK_DIR/build-tools"
+          curl -fL -o build-tools.zip https://dl.google.com/android/repository/build-tools_r34-macosx.zip
+          unzip -q build-tools.zip
+          mv android-14 34.0.0 2>/dev/null || mv android-* 34.0.0 2>/dev/null || true
+          rm -f build-tools.zip
+
+          cd "$SDK_DIR/platforms"
+          curl -fL -o platform-34.zip https://dl.google.com/android/repository/platform-34-ext7_r03.zip
+          unzip -q platform-34.zip
+          mv android-14 android-34 2>/dev/null || mv android-* android-34 2>/dev/null || true
+          rm -f platform-34.zip
+
+          [ -f "$SDK_DIR/build-tools/34.0.0/aidl" ] || { echo "ERROR: aidl not found"; ls -la; exit 1; }
+          [ -f "$SDK_DIR/tools/bin/sdkmanager" ] || { echo "ERROR: sdkmanager not found"; ls -la "$SDK_DIR/tools"; exit 1; }
+          [ -d "$SDK_DIR/platforms/android-34" ] || { echo "ERROR: platform 34 not found"; ls -la "$SDK_DIR/platforms"; exit 1; }
+
+          cd "$CM_BUILD_DIR"
           buildozer -v android debug
     artifacts:
       - bin/*.apk
