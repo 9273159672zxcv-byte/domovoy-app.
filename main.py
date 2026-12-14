@@ -10,20 +10,16 @@ import voice_app
 class DomovoyApp(App):
     def build(self):
         self.root_layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
-
         self.status_label = Label(text="Домовой готов", font_size='22sp', halign='center', size_hint=(1, 0.3))
         self.root_layout.add_widget(self.status_label)
-
         self.log_label = Label(text="", font_size='12sp', halign='left', valign='top', size_hint=(1, 0.4))
         self.log_label.bind(size=self.log_label.setter('text_size'))
         scroll = ScrollView(size_hint=(1, 0.4))
         scroll.add_widget(self.log_label)
         self.root_layout.add_widget(scroll)
-
         self.btn = Button(text="Слушать", size_hint=(1, 0.2), font_size='20sp')
         self.btn.bind(on_press=self.start_voice)
         self.root_layout.add_widget(self.btn)
-
         voice_app.set_logger(self.add_log)
         return self.root_layout
 
