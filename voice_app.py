@@ -1,25 +1,23 @@
 import os
 import time
-import threading
-import requests
+from gtts import gTTS
 from plyer import tts
-from jnius import autoclass, PythonJavaClass, java_method
+from jnius import autoclass
+import requests
+import speech_recognition as sr
 
+# --- Настройки Android ---
 PythonActivity = autoclass('org.kivy.android.PythonActivity')
-SpeechRecognizer = autoclass('android.speech.SpeechRecognizer')
-RecognizerIntent = autoclass('android.speech.RecognizerIntent')
-Intent = autoclass('android.content.Intent')
 Context = autoclass('android.content.Context')
 AudioManager = autoclass('android.media.AudioManager')
 
+# --- API ---
 API_KEY = "pza_wVLge78Cu4eFAvFN5zai0Krh0xIP1G4W"
 API_URL = "https://api.polza.ai/api/v1/chat/completions"
 
 logger_callback = None
 status_callback = None
-_activity = None
-_recognizer = None
-_listener = None
+r = sr.Recognizer()
 
 def set_logger(callback):
     global logger_callback
@@ -49,102 +47,39 @@ def ask_llm(user_message):
         response = requests.post(API_URL, headers=headers, json=payload, timeout=20)
         if response.status_code == 200:
             answer = response.json()["choices"][0]["message"]["content"]
+            log(f"Получен ответ: {answer[:50]}...")
             return answer
         return "Ошибка API."
     except Exception as e:
         log(f"Ошибка сети: {e}")
         return "Проблема с интернетом."
 
-class RecognitionListener(PythonJavaClass):
-    __javainterfaces__ = ['android/speech/RecognitionListener']
-    __javacontext__ = 'app'
-
-    def __init__(self, on_result, on_error):
-        super().__init__()
-        self.on_result = on_result
-        self.on_error = on_error
-
-    @java_method('(Landroid/os/Bundle;)V')
-    def onReadyForSpeech(self, params):
-        log("Готов слушать...")
-
-    @java_method('()V')
-    def onBeginningOfSpeech(self):
-        log("Речь пошла...")
-
-    @java_method('(F)V')
-    def onRmsChanged(self, rmsdB):
-        pass
-
-    @java_method('([B)V')
-    def onBufferReceived(self, buffer):
-        pass
-
-    @java_method('()V')
-    def onEndOfSpeech(self):
-        log("Конец речи, распознаю...")
-
-    @java_method('(I)V')
-    def onError(self, error):
-        log(f"Ошибка распознавания: {error}")
-        self.on_error(error)
-
-    @java_method('(Landroid/os/Bundle;)V')
-    def onResults(self, results):
-        try:
-            matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-            if matches and matches.size() > 0:
-                self.on_result(matches.get(0))
-            else:
-                self.on_error(-1)
-        except Exception as e:
-            log(f"Ошибка извлечения: {e}")
-            self.on_error(-1)
-
-    @java_method('(Landroid/os/Bundle;)V')
-    def onPartialResults(self, partialResults):
-        pass
-
-    @java_method('(Landroid/os/Bundle;)V')
-    def onEvent(self, eventType, params):
-        pass
-
 def listen_once(status_cb):
-    global status_callback, _activity, _recognizer, _listener
+    global status_callback
     status_callback = status_cb
+    
     try:
-        log("Инициализация...")
+        log("Начинаю запись...")
         set_status("Слушаю...")
-        _activity = PythonActivity.mActivity
-        if _recognizer is None:
-            _recognizer = SpeechRecognizer.createSpeechRecognizer(_activity)
-
-        def on_result(text):
-            log(f"Распознано: {text}")
-            set_status(f"Распознано: {text}")
-            answer = ask_llm(text)
-            say(answer)
-            set_status(f"Ответ: {answer}")
-
-        def on_error(code):
-            if code == 6:
-                set_status("Не услышал.")
-            elif code == 7:
-                set_status("Не понял.")
-            else:
-                set_status(f"Ошибка распознавания ({code}).")
-
-        _listener = RecognitionListener(on_result, on_error)
-        _recognizer.setRecognitionListener(_listener)
-
-        intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
-        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, False)
-
-        _recognizer.startListening(intent)
-        log("Слушаю...")
+        
+        with sr.Microphone() as source:
+            r.adjust_for_ambient_noise(source, duration=0.5)
+            audio = r.listen(source, timeout=5, phrase_time_limit=5)
+        
+        log("Запись завершена. Распознаю...")
+        text = r.recognize_google(audio, language="ru-RU").lower()
+        log(f"Распознано: {text}")
+        
+        answer = ask_llm(text)
+        say(answer)
+        set_status(f"Ответ: {answer}")
+        
+    except sr.WaitTimeoutError:
+        log("Таймаут записи.")
+        set_status("Не услышал.")
+    except sr.UnknownValueError:
+        log("Не удалось распознать.")
+        set_status("Не понял.")
     except Exception as e:
         log(f"Ошибка: {e}")
-        set_status(f"Ошибка: {e}")
+        set_status("Ошибка.")
