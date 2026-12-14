@@ -1,40 +1,56 @@
-name: Build APK
+from kivy.app import App
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.label import Label
+from kivy.uix.button import Button
+from kivy.uix.scrollview import ScrollView
+from kivy.clock import Clock
+import threading
+import voice_app
 
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
+class DomovoyApp(App):
+    def build(self):
+        self.root_layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
+        
+        self.status_label = Label(text="Домовой готов к работе", font_size='22sp', halign='center', size_hint=(1, 0.3))
+        self.root_layout.add_widget(self.status_label)
+        
+        self.log_label = Label(text="", font_size='12sp', halign='left', valign='top', size_hint=(1, 0.4))
+        self.log_label.bind(size=self.log_label.setter('text_size'))
+        
+        scroll = ScrollView(size_hint=(1, 0.4))
+        scroll.add_widget(self.log_label)
+        self.root_layout.add_widget(scroll)
+        
+        self.btn = Button(text="Слушать", size_hint=(1, 0.2), font_size='20sp')
+        self.btn.bind(on_press=self.start_voice)
+        self.root_layout.add_widget(self.btn)
+        
+        voice_app.set_logger(self.add_log)
+        return self.root_layout
 
-jobs:
-  build:
-    runs-on: ubuntu-22.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+    def add_log(self, text):
+        Clock.schedule_once(lambda dt: self._update_log(text))
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'zulu'
-          java-version: '17'
+    def _update_log(self, text):
+        current = self.log_label.text
+        self.log_label.text = f"{current}\n{text}"
 
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y python3-pip build-essential git python3 python3-dev python3-venv libssl-dev libffi-dev autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev cmake unzip zip
-          sudo ln -sf /usr/lib/x86_64-linux-gnu/libtinfo.so.6 /usr/lib/x86_64-linux-gnu/libtinfo.so.5
+    def start_voice(self, instance):
+        self.status_label.text = "Слушаю..."
+        self.btn.disabled = True
+        self.log_label.text = ""
+        threading.Thread(target=self._listen_and_process, daemon=True).start()
 
-      - name: Install Buildozer and Cython
-        run: |
-          pip3 install --upgrade pip
-          pip3 install buildozer cython==0.29.33
+    def _listen_and_process(self):
+        voice_app.listen_once(self.update_status)
 
-      - name: Build APK
-        run: |
-          yes | buildozer -v android debug
+    def update_status(self, text):
+        Clock.schedule_once(lambda dt: self._set_status(text))
+        
+    def _set_status(self, text):
+        self.status_label.text = text
+        if text.startswith("Ответ:") or text.startswith("Ошибка") or "успешно" in text or text.startswith("Не "):
+            self.btn.disabled = False
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Domovoy-APK
-          path: bin/*.apk
+if __name__ == '__main__':
+    DomovoyApp().run()
