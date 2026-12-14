@@ -10,21 +10,16 @@ import voice_app
 class DomovoyApp(App):
     def build(self):
         self.root_layout = BoxLayout(orientation='vertical', padding=10, spacing=10)
-        
         self.status_label = Label(text="Домовой готов к работе", font_size='22sp', halign='center', size_hint=(1, 0.3))
         self.root_layout.add_widget(self.status_label)
-        
         self.log_label = Label(text="", font_size='12sp', halign='left', valign='top', size_hint=(1, 0.4))
         self.log_label.bind(size=self.log_label.setter('text_size'))
-        
         scroll = ScrollView(size_hint=(1, 0.4))
         scroll.add_widget(self.log_label)
         self.root_layout.add_widget(scroll)
-        
         self.btn = Button(text="Слушать", size_hint=(1, 0.2), font_size='20sp')
         self.btn.bind(on_press=self.start_voice)
         self.root_layout.add_widget(self.btn)
-        
         voice_app.set_logger(self.add_log)
         return self.root_layout
 
@@ -38,7 +33,6 @@ class DomovoyApp(App):
         self.status_label.text = "Слушаю..."
         self.btn.disabled = True
         self.log_label.text = ""
-        
         Clock.schedule_once(lambda dt: self._unlock(), 15)
         threading.Thread(target=lambda: voice_app.listen_once(self.update_status), daemon=True).start()
 
@@ -47,7 +41,7 @@ class DomovoyApp(App):
 
     def update_status(self, text):
         Clock.schedule_once(lambda dt: self._set_status(text))
-        
+
     def _set_status(self, text):
         self.status_label.text = text
         if text.startswith("Ответ:") or text.startswith("Ошибка") or text.startswith("Не "):
