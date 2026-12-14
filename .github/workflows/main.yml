@@ -1,22 +1,51 @@
-- name: Pre-install Android Build-Tools
-  run: |
-    SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-    mkdir -p "$SDK_DIR/tools"
-    mkdir -p "$SDK_DIR/build-tools"
+name: Build APK
 
-    # Копируем cmdline-tools из системного SDK в tools
-    cp -R /opt/android-sdk/cmdline-tools/latest/* "$SDK_DIR/tools/" 2>/dev/null || \
-    cp -R /usr/local/lib/android/sdk/cmdline-tools/latest/* "$SDK_DIR/tools/" 2>/dev/null || \
-    cp -R /opt/hostedtoolcache/android-sdk/* "$SDK_DIR/tools/" 2>/dev/null || true
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
 
-    chmod +x "$SDK_DIR/tools/bin/"* 2>/dev/null || true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: kivy/buildozer:latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    # Скачиваем build-tools через python3
-    cd "$SDK_DIR/build-tools"
-    python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.google.com/android/repository/build-tools_r34-linux.zip', 'build-tools.zip')"
-    unzip -q build-tools.zip
-    mv android-14 34.0.0 2>/dev/null || mv android-* 34.0.0 2>/dev/null || true
-    rm -f build-tools.zip
+      - name: Pre-install Android Build-Tools
+        run: |
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR/tools"
+          mkdir -p "$SDK_DIR/build-tools"
 
-    [ -f "$SDK_DIR/build-tools/34.0.0/aidl" ] || { echo "ERROR: aidl not found"; ls -la; exit 1; }
-    [ -f "$SDK_DIR/tools/bin/sdkmanager" ] || { echo "ERROR: sdkmanager not found"; ls -la "$SDK_DIR/tools"; exit 1; }
+          # 1. Скачиваем cmdline-tools через python3
+          cd "$SDK_DIR"
+          python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip', 'commandlinetools.zip')"
+          unzip -q commandlinetools.zip
+          
+          # Перемещаем содержимое cmdline-tools в tools
+          mv cmdline-tools/* tools/ 2>/dev/null || true
+          rm -rf cmdline-tools commandlinetools.zip
+
+          # 2. Скачиваем build-tools через python3
+          cd "$SDK_DIR/build-tools"
+          python3 -c "import urllib.request; urllib.request.urlretrieve('https://dl.google.com/android/repository/build-tools_r34-linux.zip', 'build-tools.zip')"
+          unzip -q build-tools.zip
+          mv android-14 34.0.0 2>/dev/null || mv android-* 34.0.0 2>/dev/null || true
+          rm -f build-tools.zip
+
+          # 3. Проверяем, что всё на месте
+          [ -f "$SDK_DIR/build-tools/34.0.0/aidl" ] || { echo "ERROR: aidl not found"; ls -la; exit 1; }
+          [ -f "$SDK_DIR/tools/bin/sdkmanager" ] || { echo "ERROR: sdkmanager not found"; ls -la "$SDK_DIR/tools"; exit 1; }
+
+      - name: Build APK
+        run: |
+          yes | buildozer -v android debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Domovoy-APK
+          path: bin/*.apk
