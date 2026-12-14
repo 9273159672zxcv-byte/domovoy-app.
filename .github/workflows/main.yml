@@ -14,28 +14,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Copy system build-tools into Buildozer SDK
+      - name: Pre-install Android Build-Tools
         run: |
-          # Папка, которую ждет Buildozer
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_DIR"
-          
-          # Копируем build-tools из системного SDK (он уже есть в контейнере)
-          # Сначала найдем, где он лежит
-          SYSTEM_SDK=$(find / -type d -name "build-tools" 2>/dev/null | head -1)
-          echo "System build-tools found at: $SYSTEM_SDK"
-          
-          if [ -n "$SYSTEM_SDK" ]; then
-            cp -R "$SYSTEM_SDK" "$SDK_DIR/build-tools"
-            echo "Copied build-tools to $SDK_DIR/build-tools"
-            ls -la "$SDK_DIR/build-tools"
-          else
-            echo "ERROR: system build-tools not found"
-            exit 1
-          fi
-          
-          # Проверяем, что aidl на месте (в любой версии)
-          find "$SDK_DIR/build-tools" -name "aidl" -type f | head -1
+          mkdir -p "$SDK_DIR/build-tools"
+          cd "$SDK_DIR/build-tools"
+
+          curl -fL -o build-tools.zip https://dl.google.com/android/repository/build-tools_r34-linux.zip
+          unzip -q build-tools.zip
+
+          mv android-14 34.0.0 2>/dev/null || mv android-* 34.0.0 2>/dev/null || true
+          rm -f build-tools.zip
+
+          [ -f "$SDK_DIR/build-tools/34.0.0/aidl" ] || { echo "ERROR: aidl not found"; ls -la; exit 1; }
 
       - name: Build APK
         run: |
