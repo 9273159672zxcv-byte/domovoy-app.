@@ -1,25 +1,37 @@
 [app]
+# Имя и версия приложения
 title = Domovoy
 package.name = domovoy
-package.domain = org.test
+package.domain = org.domovoy
+
+# Точка входа
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,json,txt,mp3
-version = 0.1
+source.include_exts = py,png,jpg,kv,atlas,json,ttf,ogg,wav,mp3
+source.exclude_dirs = tests,bin,.buildozer,.git,__pycache__
 
-requirements = python3,kivy==2.3.0,requests,gtts,plyer,pyjnius,speechrecognition,urllib3,chardet,certifi,idna
+version = 1.0
 
+# Зависимости Python
+requirements = python3,kivy,pillow,requests
+
+# Ориентация
 orientation = portrait
-android.permissions = RECORD_AUDIO, INTERNET, WAKE_LOCK, FOREGROUND_SERVICE, ACCESS_NETWORK_STATE, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE
+fullscreen = 0
 
-android.api = 34
+[app:android]
+# Версии API/NDK — ключевые исправления
+android.api = 33
 android.minapi = 21
-android.archs = arm64-v8a
-android.accept_sdk_license = True
-android.build_tools_version = 34.0.0
-android.ndk = 26b
+android.ndk = 25b
+android.sdk = 24
+android.buildtools = 30.0.3
 
-p4a.branch = master
+# Разрешения
+android.permissions = INTERNET,ACCESS_NETWORK_STATE
+
+# Не использовать legacy NDK (gfortran не нужен, если нет scipy/numpy)
+android.archs = arm64-v8a,armeabi-v7a
 
 [buildozer]
 log_level = 2
-warn_on_root = 1
+warn_on_root = 0
