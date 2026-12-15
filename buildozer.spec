@@ -6,7 +6,7 @@ source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,txt,mp3
 version = 0.1
 
-requirements = python3,kivy==2.3.0,requests,gtts,plyer,pyjnius,urllib3,chardet,certifi,idna
+requirements = python3==3.13.9,hostpython3==3.13.9,kivy==2.3.1,requests,gtts,plyer,pyjnius,urllib3,chardet,certifi,idna
 
 orientation = portrait
 android.permissions = RECORD_AUDIO, INTERNET, WAKE_LOCK, FOREGROUND_SERVICE, ACCESS_NETWORK_STATE, READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE
