@@ -9,7 +9,7 @@ workflows:
     scripts:
       - name: Install buildozer
         script: |
-          pip3 install --user cython==0.29.37 buildozer
+          pip3 install --user cython==0.29.33 buildozer
       - name: Prepare Android SDK
         script: |
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
