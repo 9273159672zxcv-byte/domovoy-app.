@@ -10,6 +10,11 @@ workflows:
       - name: Install buildozer
         script: |
           pip3 install --user cython==0.29.37 buildozer
+      - name: Install Android SDK components
+        script: |
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR"
+          yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" "build-tools;34.0.0" "platforms;android-34" "platform-tools" 2>/dev/null || true
       - name: Build APK
         script: |
           export PATH="$HOME/.local/bin:$PATH"
