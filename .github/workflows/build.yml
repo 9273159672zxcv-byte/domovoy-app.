@@ -44,12 +44,6 @@ jobs:
           pip install cython==0.29.33 buildozer
           pip install --upgrade python-for-android
 
-      - name: Prepare Android SDK build-tools
-        run: |
-          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_DIR"
-          yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" "build-tools;34.0.0" "platforms;android-33" || true
-
       - name: Build with buildozer
         run: |
           yes | buildozer -v android debug
