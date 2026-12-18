@@ -44,13 +44,22 @@ jobs:
           pip install cython==0.29.33 buildozer
           pip install --upgrade python-for-android
 
-      - name: Prepare Android SDK build-tools
+      - name: Prepare Android SDK sdkmanager
         run: |
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_DIR"
-          if [ -f "$SDK_DIR/tools/bin/sdkmanager" ]; then
-            yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" "build-tools;34.0.0" "platforms;android-33" || true
+          mkdir -p "$SDK_DIR/tools/bin"
+          if [ -d "$SDK_DIR/cmdline-tools/latest/bin" ]; then
+            ln -sf "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "$SDK_DIR/tools/bin/sdkmanager"
+          else
+            curl -sL -o /tmp/cmdline-tools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools
+            mkdir -p "$SDK_DIR/cmdline-tools"
+            mv /tmp/cmdline-tools/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
+            ln -sf "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "$SDK_DIR/tools/bin/sdkmanager"
           fi
+          chmod +x "$SDK_DIR/tools/bin/sdkmanager" || true
+          yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses || true
+          yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" "build-tools;34.0.0" "platforms;android-33" || true
 
       - name: Build with buildozer
         run: |
