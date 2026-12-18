@@ -18,7 +18,7 @@ android.accept_sdk_license = True
 android.build_tools_version = 34.0.0
 android.ndk = 25b
 
-p4a.branch = v2024.01.21
+p4a.branch = master
 
 [buildozer]
 log_level = 2
