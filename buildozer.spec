@@ -17,7 +17,6 @@ android.archs = arm64-v8a
 android.accept_sdk_license = True
 android.build_tools_version = 34.0.0
 android.ndk = 25b
-android.skip_update = True
 
 p4a.branch = master
 
